@@ -1,28 +1,37 @@
+<div align="center">
+
+<img src="assets/Flow-Route.png" width="84" height="84" alt="超算工作台图标">
+
 # HPC Workbench（超算工作台）
 
-[English](./README.en.md)
+**Slurm 作业监控 · 本地项目历史**
+
+Windows x64 桌面端｜只读预览版 v0.1.0
+
+简体中文 · [English](README.en.md) · [**下载 Windows x64 EXE**](https://github.com/qiransy/hpc-workbench/releases/download/v0.1.0/HPCWorkbench.exe) · [发布说明](https://github.com/qiransy/hpc-workbench/releases/tag/v0.1.0)
+
+</div>
 
 **HPC Workbench（超算工作台）** 是一个面向 Windows x64 桌面的**通用 Slurm 作业只读监控与本地项目历史查看工具**。它不绑定特定学科或单一计算软件，适合所有使用 Slurm 调度器的科研与工程计算场景，用于在本地集中浏览项目历史台账、复用本机已有连接查看账号级活动队列与近期账务记录，以及按安全边界核对调度退出码、程序终止状态与受限日志。
 
-> **首发候选** `v0.1.0`
+> **预览版** `v0.1.0`
 > **已验收环境**：Windows x64、CPython `3.12.10`、PyInstaller `6.22.3`、Microsoft Edge（桌面窗口采用本机 Edge 访客应用模式承载每窗口独立回环服务）
 
 ---
 
 ## 快速开始
 
-```powershell
-# 1. Windows 桌面版（推荐）：直接双击或命令行启动封装程序
-.\dist\HPCWorkbench.exe
+下载 [`HPCWorkbench.exe`](https://github.com/qiransy/hpc-workbench/releases/download/v0.1.0/HPCWorkbench.exe) 后直接双击运行。使用前请确认系统已安装 Microsoft Edge。
 
-# 2. 源码启动桌面版（可选通过 --project 预先登记一个或多个项目目录）
+```powershell
+# 1. 源码启动桌面版（可选通过 --project 预先登记一个或多个项目目录）
 python -B hpc_desktop.py
 python -B hpc_desktop.py --project "<工作台项目或普通目录>"
 
-# 3. 独立浏览器离线合成演示（与正式桌面版隔离，仅使用合成模拟数据）
+# 2. 独立浏览器离线合成演示（与正式桌面版隔离，仅使用合成模拟数据）
 python -B hpc_workbench_trial.py
 
-# 4. 运行回归测试（48 项单元与集成测试）
+# 3. 运行回归测试（48 项单元与集成测试）
 python -B -m unittest -q test_hpc_desktop test_hpc_workbench test_hpc_trial_readonly test_hpc_trial_policy
 ```
 

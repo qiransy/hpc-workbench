@@ -1,28 +1,37 @@
+<div align="center">
+
+<img src="assets/Flow-Route.png" width="84" height="84" alt="HPC Workbench icon">
+
 # HPC Workbench
 
-[简体中文](./README.md)
+**Slurm job monitoring · Local project history**
+
+Windows x64 desktop app | Read-only preview v0.1.0
+
+[简体中文](README.md) · English · [**Download Windows x64 EXE**](https://github.com/qiransy/hpc-workbench/releases/download/v0.1.0/HPCWorkbench.exe) · [Release notes](https://github.com/qiransy/hpc-workbench/releases/tag/v0.1.0)
+
+</div>
 
 **HPC Workbench** is a **general-purpose Slurm desktop read-only monitor and local project history viewer** for Windows x64. It is discipline- and solver-agnostic—suitable for any scientific or engineering workflow running on Slurm—allowing users to browse local project ledgers offline, reuse existing local connections to monitor account-level active queues and recent accounting history, and inspect scheduler exit codes, program termination states, and scoped logs safely.
 
-> **First-release candidate** `v0.1.0`
+> **Preview release** `v0.1.0`
 > **Verified Environment**: Windows x64, CPython `3.12.10`, PyInstaller `6.22.3`, Microsoft Edge (hosts a per-window token-scoped loopback service inside local Edge guest app mode)
 
 ---
 
 ## Quick Start
 
-```powershell
-# 1. Windows desktop app (recommended): launch the packaged executable directly
-.\dist\HPCWorkbench.exe
+Download [`HPCWorkbench.exe`](https://github.com/qiransy/hpc-workbench/releases/download/v0.1.0/HPCWorkbench.exe) and double-click it to launch. Microsoft Edge must be installed.
 
-# 2. Run desktop app from source (optionally pre-register one or more folders via --project)
+```powershell
+# 1. Run desktop app from source (optionally pre-register one or more folders via --project)
 python -B hpc_desktop.py
 python -B hpc_desktop.py --project "<workbench-project-or-folder>"
 
-# 3. Standalone browser offline synthetic demo (isolated from the desktop monitor)
+# 2. Standalone browser offline synthetic demo (isolated from the desktop monitor)
 python -B hpc_workbench_trial.py
 
-# 4. Run regression test suite (48 unit and integration tests)
+# 3. Run regression test suite (48 unit and integration tests)
 python -B -m unittest -q test_hpc_desktop test_hpc_workbench test_hpc_trial_readonly test_hpc_trial_policy
 ```
 
