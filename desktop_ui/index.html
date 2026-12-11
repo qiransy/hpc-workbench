@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no" class="notranslate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <title>HPC Workbench</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./app.js" defer></script>
+</head>
+<body translate="no" class="notranslate">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="6" rx="2"></rect>
+            <rect x="3" y="14" width="18" height="6" rx="2"></rect>
+            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+            <line x1="7" y1="17" x2="7.01" y2="17"></line>
+          </svg>
+        </div>
+        <span class="brand-title" data-i18n="app.title">HPC Workbench</span>
+        <span class="readonly-badge" data-i18n="app.subtitle"></span>
+        <span class="status-pill disconnected" id="topbarStatusPill">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="topbarStatusText"></span>
+        </span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="sync-pill">
+          <span data-i18n="app.syncLabel"></span>
+          <strong class="mono" id="topbarSyncTime"></strong>
+        </div>
+        <button type="button" class="btn btn-sm" id="topbarRefreshBtn" data-i18n="app.refreshBtn" disabled></button>
+        <button type="button" class="lang-toggle" id="langToggleBtn" aria-label="Language switch">中 / EN</button>
+      </div>
+    </header>
+
+    <div class="workspace-frame">
+      <aside class="sidebar">
+        <div class="sidebar-top">
+          <div class="sidebar-heading">
+            <span class="sidebar-title" data-i18n="filters.listHeading"></span>
+            <span class="pill pill-neutral mono" id="sidebarCountBadge">0 / 0</span>
+          </div>
+
+          <div class="segmented-tabs" role="tablist">
+            <button type="button" class="seg-btn active" data-assoc-filter="all" data-i18n="filters.assocAll"></button>
+            <button type="button" class="seg-btn" data-assoc-filter="linked" data-i18n="filters.assocLinked"></button>
+            <button type="button" class="seg-btn" data-assoc-filter="unlinked" data-i18n="filters.assocUnlinked"></button>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="jobSearchInput" class="search-input" data-i18n-placeholder="filters.searchPlaceholder" />
+          </div>
+
+          <div class="filter-chips" id="stateFilters">
+            <button type="button" class="chip active" data-state-filter="all" data-i18n="filters.stateAll"></button>
+            <button type="button" class="chip" data-state-filter="queued" data-i18n="filters.stateQueued"></button>
+            <button type="button" class="chip" data-state-filter="running" data-i18n="filters.stateRunning"></button>
+            <button type="button" class="chip" data-state-filter="completed" data-i18n="filters.stateCompleted"></button>
+            <button type="button" class="chip chip-danger" data-state-filter="failed" data-i18n="filters.stateFailed"></button>
+          </div>
+        </div>
+
+        <div class="sidebar-list" id="jobList"></div>
+
+        <div class="sidebar-footer">
+          <span class="dot-blue" aria-hidden="true"></span>
+          <span data-i18n="app.footerNote"></span>
+        </div>
+      </aside>
+
+      <main class="main-panel" id="mainPanel">
+        <section class="card projects-card" id="projectsPanel">
+          <div class="card-header">
+            <h2 class="card-title" data-i18n="projects.title"></h2>
+            <button type="button" class="btn btn-sm btn-primary" id="projectImport" data-i18n="projects.open"></button>
+          </div>
+          <label class="field-inline">
+            <span class="field-label" data-i18n="projects.select"></span>
+            <select id="projectSelect" class="select-input"></select>
+          </label>
+          <p id="projectFeedback" class="project-feedback" role="status"></p>
+          <div id="projectRecords"></div>
+        </section>
+
+        <section class="card connection-card" id="connectionPanel">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title-group">
+              <h2 class="card-title" data-i18n="connection.panelTitle"></h2>
+              <span class="status-pill disconnected" id="panelStatusPill">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span id="panelStatusText"></span>
+              </span>
+            </div>
+            <div class="connection-meta">
+              <span id="pollIntervalText"></span>
+              <span class="mono" id="pollCountdownText"></span>
+            </div>
+          </div>
+
+          <div class="connection-row">
+            <div class="connection-controls">
+              <label class="field-inline">
+                <span class="field-label" data-i18n="connection.selectLabel"></span>
+                <select id="connectionSelect" class="select-input"></select>
+              </label>
+              <button type="button" class="btn btn-primary" id="connectBtn"></button>
+            </div>
+          </div>
+
+          <div class="notice-banner neutral" id="connectionLocalHint" style="padding:7px 11px;font-size:12px;">
+            <span id="connectionHintText"></span>
+          </div>
+          <div class="notice-banner danger" id="connectionErrorBanner" hidden></div>
+        </section>
+
+        <div class="notice-banner warn" id="staleBanner" hidden></div>
+
+        <section class="kpi-grid" id="kpiGrid" hidden></section>
+
+        <section id="workspaceContent"></section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

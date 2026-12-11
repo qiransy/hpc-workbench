@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HPC Workbench · 离线重构样机</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar (Pickett Runner V2 style) -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="6" rx="2"></rect>
+            <rect x="3" y="14" width="18" height="6" rx="2"></rect>
+            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+            <line x1="7" y1="17" x2="7.01" y2="17"></line>
+          </svg>
+        </div>
+        <span class="brand-title" data-i18n="app.title">HPC Workbench</span>
+        <span class="env-pill" data-i18n="app.badgeOffline">离线样机 · 模拟数据</span>
+        <div class="project-pill" id="projectPill">
+          <span class="dot-green"></span>
+          <span id="projectNameLabel">MOR_H2O_Demo</span>
+        </div>
+      </div>
+
+      <nav class="segmented-nav">
+        <button class="seg-btn active" data-view="home" data-i18n="nav.home">总览首页</button>
+        <button class="seg-btn" data-view="steps" data-i18n="nav.steps">任务步骤</button>
+        <button class="seg-btn" data-view="quick-edit" data-i18n="nav.quickEdit">参数快编</button>
+        <button class="seg-btn" data-view="recovery"><span data-i18n="nav.recovery">回收与归档</span> <span class="nav-count" id="navRecoveryCount">2</span></button>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="policy-pill" id="topPolicyPill">
+          <span class="policy-dot" id="topPolicyDot"></span>
+          <span id="topPolicyText">—</span>
+        </button>
+        <button class="btn btn-primary" id="topPrimaryBtn">—</button>
+        <button class="btn btn-ghost" id="resetDemoBtn" data-i18n="nav.resetDemo">重置示例</button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="workspace-frame">
+      <aside class="sidebar">
+        <div class="sidebar-top">
+          <div class="sidebar-heading">
+            <span class="sidebar-title" data-i18n="sidebar.heading">计算轮次列表</span>
+            <span class="pill pill-neutral" id="sidebarCount">—</span>
+          </div>
+
+          <div class="stage-mini-card" id="stageMiniCard">
+            <div class="stage-mini-head">
+              <span id="sidebarMiniTitle">—</span>
+              <span class="stage-mini-link" data-i18n="sidebar.stepsMiniLink">查看步骤 →</span>
+            </div>
+            <div class="stage-mini-nodes" id="stageMiniNodes"></div>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="sidebarSearch" class="search-input" data-i18n-placeholder="sidebar.searchPlaceholder" placeholder="..." />
+          </div>
+
+          <div class="filter-chips" id="sidebarFilters">
+            <button class="chip active" data-filter="all" data-i18n="sidebar.filterAll">全部</button>
+            <button class="chip" data-filter="attention" data-i18n="sidebar.filterAttention">待处理</button>
+            <button class="chip" data-filter="failed" data-i18n="sidebar.filterFailed">异常/失败</button>
+            <button class="chip" data-filter="active" data-i18n="sidebar.filterActive">在跑</button>
+            <button class="chip" data-filter="done" data-i18n="sidebar.filterDone">已结束</button>
+          </div>
+        </div>
+
+        <div class="sidebar-list" id="sidebarRunList"></div>
+
+        <div class="sidebar-footer">
+          <div class="footer-note">
+            <span class="dot-blue"></span>
+            <span data-i18n="sidebar.footerNote">离线模式 · 简体中文 (zh-CN)</span>
+          </div>
+          <div class="footer-counts" id="sidebarFooterLinks">
+            <button class="link-chip" data-view="recovery"><span data-i18n="sidebar.trashBadge">草稿回收</span> <b id="trashCountBadge">0</b></button>
+            <button class="link-chip" data-view="recovery"><span data-i18n="sidebar.archiveBadge">终态归档</span> <b id="archiveCountBadge">0</b></button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-panel" id="mainPanel"></main>
+    </div>
+  </div>
+
+  <!-- Detail Drawer -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop">
+    <aside class="detail-drawer" id="detailDrawer" role="dialog" aria-modal="true">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-title-row" id="drawerTitleRow"></div>
+          <div class="drawer-subtitle mono" id="drawerSubtitle"></div>
+        </div>
+        <div class="drawer-header-actions" id="drawerHeaderActions"></div>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <!-- Modal Host -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-card" id="modalCard" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

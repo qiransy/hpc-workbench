@@ -1,0 +1,198 @@
+{
+  "app": {
+    "title": "HPC Workbench",
+    "subtitle": "Read-Only Monitor",
+    "syncLabel": "Last synced",
+    "neverSynced": "Not synced yet",
+    "refreshBtn": "Refresh queue",
+    "langSwitchBtn": "中文 / EN",
+    "langSwitchLabel": "Switch UI language",
+    "footerNote": "Desktop read-only monitor · Queue, scheduler state, and scoped logs only"
+  },
+  "connection": {
+    "panelTitle": "Cluster Connection",
+    "selectLabel": "Configured local connection",
+    "selectPlaceholder": "Select a configured connection...",
+    "emptyOption": "No configured connections found",
+    "testBtn": "Test connection",
+    "retestBtn": "Retest connection",
+    "testingBtn": "Connecting...",
+    "statusLabel": "Status",
+    "pollLabel": "Auto-sync interval",
+    "pollValue": "Every {seconds}s",
+    "pollPaused": "Polls at server interval once connected",
+    "nextPollIn": "Next sync in {seconds}s",
+    "cooldownHint": "Please wait before retesting (rate limit applies)",
+    "localHint": "Reuses connections registered on this machine only. No credentials are collected here.",
+    "notConfiguredGuide": "Use Open / import project on the home page to select a configured Workbench project.",
+    "status": {
+      "disconnected": "Disconnected",
+      "connected": "Connected",
+      "stale": "Stale"
+    }
+  },
+  "errors": {
+    "connection_unavailable": "Cluster connection is unavailable. Check local connectivity and retry.",
+    "connection_not_configured": "No workbench connection is configured on this machine.",
+    "not_found": "Job record was not found.",
+    "rate_limited": "Too many requests. Please wait for the retry interval.",
+    "request_failed": "Desktop backend is unreachable or returned an unexpected response."
+  },
+  "kpi": {
+    "totalLabel": "Visible Jobs",
+    "totalSub": "Active queue & 7-day history",
+    "queuedLabel": "Queued",
+    "queuedSub": "Waiting for scheduler allocation",
+    "runningLabel": "Running",
+    "runningSub": "Executing on cluster nodes",
+    "completedLabel": "Completed",
+    "completedSub": "Finished or completing",
+    "failedLabel": "Failed / Alert",
+    "failedSub": "Includes Slurm 0:0 with program error"
+  },
+  "filters": {
+    "assocAll": "All jobs",
+    "assocLinked": "Linked project",
+    "assocUnlinked": "Unlinked",
+    "stateAll": "All",
+    "stateQueued": "Queued",
+    "stateRunning": "Running",
+    "stateCompleted": "Completed",
+    "stateFailed": "Failed",
+    "searchPlaceholder": "Filter by job ID, project, run, or state...",
+    "listHeading": "Slurm Job Queue",
+    "visibleCount": "{visible} of {total}",
+    "noMatches": "No jobs match the current filters."
+  },
+  "states": {
+    "disconnectedTitle": "Not Connected to Cluster Queue",
+    "disconnectedDesc": "Choose a locally configured connection above and click \"Test connection\" to load the live Slurm queue and recent 7-day history.",
+    "serviceUnavailableTitle": "Local Desktop Backend Unavailable",
+    "serviceUnavailableDesc": "Could not load local connections from the desktop backend ({error}). Launch this UI via hpc_desktop.py in normal desktop use.",
+    "notConfiguredTitle": "No Local Connections Configured",
+    "notConfiguredDesc": "Import an existing Workbench project to reuse its local connection.",
+    "firstFailureTitle": "Initial Connection Failed",
+    "firstFailureDesc": "No cached queue snapshot is available yet ({error}). Verify the local connection and retest.",
+    "staleBanner": "Connection lost or sync failed ({error}): showing cached read-only snapshot from {time}. Live queue state may have changed.",
+    "staleBannerNoErr": "Cached snapshot from {time} may be out of date.",
+    "emptyQueueTitle": "Queue and 7-Day History Are Empty",
+    "emptyQueueDesc": "Connected to {connection}, with no active or recent 7-day Slurm jobs for this account.",
+    "noSelectionTitle": "Select a Job to Inspect Details",
+    "noSelectionDesc": "Choose any job from the left queue to inspect its Slurm state, exit code, project association, and termination info."
+  },
+  "job": {
+    "idPrefix": "Job {id}",
+    "linkedTag": "Linked project",
+    "unlinkedTag": "Unlinked job",
+    "unlinkedDetail": "Not linked to a local workbench project",
+    "projectDisplay": "{label} · {run}",
+    "projectLabelOnly": "{label}",
+    "exitCodeLabel": "Exit code",
+    "exitCodeValue": "Exit {code}",
+    "exitCodeEmpty": "N/A (active or unconfirmed)",
+    "silentFailureBadge": "Slurm COMPLETED · Program failed",
+    "sourceLabel": "Source",
+    "source": {
+      "queue": "Active queue",
+      "history": "7-day history",
+      "unconfirmed": "Unconfirmed"
+    },
+    "schedulerLabel": "Slurm scheduler state",
+    "scheduler": {
+      "PENDING": "Queued",
+      "RUNNING": "Running",
+      "COMPLETING": "Completing",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed",
+      "TIMEOUT": "Timeout",
+      "OUT_OF_MEMORY": "Out of memory",
+      "CANCELLED": "Cancelled",
+      "NODE_FAIL": "Node failed",
+      "PREEMPTED": "Preempted",
+      "SUSPENDED": "Suspended",
+      "BOOT_FAIL": "Boot failed",
+      "DEADLINE": "Deadline",
+      "REVOKED": "Revoked",
+      "SPECIAL_EXIT": "Special exit",
+      "UNKNOWN": "Unknown"
+    },
+    "programLabel": "Program termination",
+    "program": {
+      "succeeded": "Normal termination",
+      "failed": "Abnormal termination",
+      "running": "Still running",
+      "unverified": "Unverified"
+    }
+  },
+  "detail": {
+    "heading": "Read-Only Job Detail",
+    "readonlyPill": "Read-only",
+    "refreshBtn": "Refresh detail",
+    "loading": "Loading job detail and scoped log...",
+    "loadError": "Failed to load detail ({error}).",
+    "sectionScheduler": "Scheduler State & Exit Code",
+    "sectionProgram": "Program Termination",
+    "sectionProject": "Project Link & Source",
+    "sectionLog": "Scoped Job Log (Read-Only)",
+    "copyLogBtn": "Copy log",
+    "copiedLogBtn": "Copied",
+    "terminationExcerptLabel": "Detected termination line",
+    "programDesc": {
+      "succeeded": "Local evidence indicates the calculation terminated normally.",
+      "failed": "Abnormal exit or non-convergence detected. Inspect logs even when Slurm reports 0:0.",
+      "running": "Job is still active; awaiting completion evidence.",
+      "unverified": "Job is unlinked or lacks verified local termination evidence."
+    },
+    "logStatusLabel": "Log status",
+    "logStatus": {
+      "ok": "Available",
+      "unverified": "Unverified (log withheld)",
+      "not_found": "Log not found",
+      "unavailable": "Unavailable"
+    },
+    "logNotice": {
+      "unverified": "This job is not linked to a verified local project or file scope. Remote log access is withheld for read-only safety.",
+      "not_found": "No log file was found in the verified working directory for this job.",
+      "unavailable": "Log could not be retrieved right now. Retry with Refresh detail once connected.",
+      "emptyOk": "Log retrieved successfully (file is currently empty)."
+    },
+    "metaConnection": "Connection",
+    "metaUpdated": "Snapshot source"
+  },
+  "preview": {
+    "bannerTitle": "Offline Synthetic Preview",
+    "bannerNote": "Uses mock_api.js synthetic fixtures for UI testing only. Never contacts real HPC clusters; production entrypoint is index.html.",
+    "scenarioLabel": "Synthetic scenario:",
+    "scenarios": {
+      "disconnected": "Disconnected",
+      "not_configured": "Not configured",
+      "mixed": "Connected · Mixed queue",
+      "empty": "Connected · Empty queue",
+      "stale_cached": "Stale · Cached jobs",
+      "first_failure": "Initial failure"
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "open": "Open / import project",
+    "select": "Select project",
+    "picking": "Waiting for folder selection…",
+    "empty": "No registered projects. Import a Workbench project or a research folder.",
+    "choose": "Select a project.",
+    "loading": "Reading local project…",
+    "local": "Local ledger · {count} records · Offline snapshot",
+    "noRuns": "This project has no local run records.",
+    "run": "Run",
+    "tool": "Program",
+    "job": "Slurm job ID",
+    "savedState": "Saved scheduler state",
+    "notSubmitted": "Not submitted",
+    "added": "Project added.",
+    "registered": "This project is already registered.",
+    "invalid": "The folder is invalid or its Workbench ledger cannot be read.",
+    "cancelled": "Folder selection cancelled.",
+    "busy": "A folder picker is already open.",
+    "unavailable": "Unable to import the project.",
+    "readError": "Unable to read local project records."
+  }
+}

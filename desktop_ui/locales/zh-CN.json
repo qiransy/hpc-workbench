@@ -1,0 +1,198 @@
+{
+  "app": {
+    "title": "HPC Workbench",
+    "subtitle": "在线只读监控",
+    "syncLabel": "最近同步",
+    "neverSynced": "尚未同步",
+    "refreshBtn": "刷新队列",
+    "langSwitchBtn": "中 / EN",
+    "langSwitchLabel": "切换界面语言",
+    "footerNote": "桌面在线只读版 · 仅查看队列、调度状态与受限日志"
+  },
+  "connection": {
+    "panelTitle": "集群连接",
+    "selectLabel": "选择本机已有连接",
+    "selectPlaceholder": "请选择已有工作台连接...",
+    "emptyOption": "暂无可用连接配置",
+    "testBtn": "测试连接",
+    "retestBtn": "重新测试",
+    "testingBtn": "正在连接...",
+    "statusLabel": "连接状态",
+    "pollLabel": "自动同步间隔",
+    "pollValue": "每 {seconds} 秒",
+    "pollPaused": "连接后按服务端建议自动轮询",
+    "nextPollIn": "{seconds} 秒后同步",
+    "cooldownHint": "请稍候再试（受最小重试间隔限制）",
+    "localHint": "仅复用本机已登记的工作台项目连接，不在界面收集账号或密码。",
+    "notConfiguredGuide": "请使用首页的「打开 / 导入项目」选择已有配置的工作台项目。",
+    "status": {
+      "disconnected": "未连接",
+      "connected": "已连接",
+      "stale": "数据已过期"
+    }
+  },
+  "errors": {
+    "connection_unavailable": "无法连接到目标超算队列，请检查本机网络或既有连接配置后重试。",
+    "connection_not_configured": "本机尚未配置可用的工作台连接。",
+    "not_found": "未找到对应的作业记录。",
+    "rate_limited": "连接测试或刷新过于频繁，请按重试间隔稍候再试。",
+    "request_failed": "无法连接本地桌面服务或响应异常。"
+  },
+  "kpi": {
+    "totalLabel": "可见作业",
+    "totalSub": "活动队列与近 7 天账务",
+    "queuedLabel": "排队中",
+    "queuedSub": "等待调度器分配节点",
+    "runningLabel": "运行中",
+    "runningSub": "正在集群执行计算",
+    "completedLabel": "已完成",
+    "completedSub": "程序正常结束或收尾",
+    "failedLabel": "失败 / 异常",
+    "failedSub": "含 Slurm 已完成但程序异常"
+  },
+  "filters": {
+    "assocAll": "全部作业",
+    "assocLinked": "已关联项目",
+    "assocUnlinked": "未关联项目",
+    "stateAll": "全部",
+    "stateQueued": "排队",
+    "stateRunning": "运行",
+    "stateCompleted": "完成",
+    "stateFailed": "失败",
+    "searchPlaceholder": "搜索作业号、项目名、轮次或状态...",
+    "listHeading": "Slurm 作业队列",
+    "visibleCount": "显示 {visible} / {total} 项",
+    "noMatches": "当前筛选条件下没有匹配的作业记录。"
+  },
+  "states": {
+    "disconnectedTitle": "尚未连接到超算队列",
+    "disconnectedDesc": "请在上方选择本机已配置的工作台连接并点击“测试连接”，拉取活动队列与近七天 Slurm 作业记录。",
+    "serviceUnavailableTitle": "本地桌面服务暂不可达",
+    "serviceUnavailableDesc": "未能从本地桌面服务获取已配置连接列表（{error}）。正式运行请通过 hpc_desktop.py 启动本界面。",
+    "notConfiguredTitle": "本机暂无已配置连接",
+    "notConfiguredDesc": "从首页导入已有工作台项目可复用其本机连接。",
+    "firstFailureTitle": "首次连接未成功",
+    "firstFailureDesc": "当前尚无已缓存的队列快照（{error}）。请确认本机网络与对应连接状态后重新测试。",
+    "staleBanner": "连接已断开或同步失败（{error}）：以下继续展示上次成功同步（{time}）的只读记录，当前队列可能已变化。",
+    "staleBannerNoErr": "连接状态已过期：以下为上次成功同步（{time}）的只读缓存记录。",
+    "emptyQueueTitle": "当前队列与近七天记录为空",
+    "emptyQueueDesc": "已成功连接到 {connection}，当前账号在活动队列与近七天账务中暂无作业。",
+    "noSelectionTitle": "请选择左侧作业查看只读详情",
+    "noSelectionDesc": "点击列表中的任意 Slurm 作业，即可查看其调度状态、退出码、项目关联及程序终止信息。"
+  },
+  "job": {
+    "idPrefix": "作业 {id}",
+    "linkedTag": "已关联项目",
+    "unlinkedTag": "未关联项目",
+    "unlinkedDetail": "未关联工作台项目（来自账号队列/账务）",
+    "projectDisplay": "{label} · {run}",
+    "projectLabelOnly": "{label}",
+    "exitCodeLabel": "退出码",
+    "exitCodeValue": "退出码 {code}",
+    "exitCodeEmpty": "无（未结束或未确认）",
+    "silentFailureBadge": "Slurm 已完成 · 程序异常",
+    "sourceLabel": "记录来源",
+    "source": {
+      "queue": "活动队列",
+      "history": "近七天账务",
+      "unconfirmed": "待确认"
+    },
+    "schedulerLabel": "Slurm 调度状态",
+    "scheduler": {
+      "PENDING": "排队中",
+      "RUNNING": "运行中",
+      "COMPLETING": "收尾中",
+      "COMPLETED": "已完成",
+      "FAILED": "调度失败",
+      "TIMEOUT": "超时终止",
+      "OUT_OF_MEMORY": "内存不足",
+      "CANCELLED": "已取消",
+      "NODE_FAIL": "节点故障",
+      "PREEMPTED": "被抢占",
+      "SUSPENDED": "已挂起",
+      "BOOT_FAIL": "启动失败",
+      "DEADLINE": "超过时限",
+      "REVOKED": "已撤回",
+      "SPECIAL_EXIT": "特殊退出",
+      "UNKNOWN": "待确认"
+    },
+    "programLabel": "程序终止信息",
+    "program": {
+      "succeeded": "程序正常终止",
+      "failed": "程序异常终止",
+      "running": "程序运行中",
+      "unverified": "尚未核验程序证据"
+    }
+  },
+  "detail": {
+    "heading": "只读作业详情",
+    "readonlyPill": "仅限查看",
+    "refreshBtn": "刷新详情",
+    "loading": "正在获取作业详情与受限日志...",
+    "loadError": "详情加载失败（{error}）。",
+    "sectionScheduler": "调度状态与退出码",
+    "sectionProgram": "程序终止信息",
+    "sectionProject": "项目关联与记录来源",
+    "sectionLog": "受限日志视图（只读）",
+    "copyLogBtn": "复制日志",
+    "copiedLogBtn": "已复制",
+    "terminationExcerptLabel": "程序终止关键行",
+    "programDesc": {
+      "succeeded": "依据本地已登记程序证据，计算程序正常结束。",
+      "failed": "检测到程序异常终止或未收敛；即使 Slurm 退出码为 0:0，仍需核对计算结果。",
+      "running": "作业仍在执行，等待完整程序终止信息。",
+      "unverified": "未关联已登记项目或尚无可用本地程序终止证据。"
+    },
+    "logStatusLabel": "日志状态",
+    "logStatus": {
+      "ok": "已读取",
+      "unverified": "未验证（不读取日志）",
+      "not_found": "未找到日志",
+      "unavailable": "暂不可用"
+    },
+    "logNotice": {
+      "unverified": "该作业未关联本机已登记的工作台项目，或日志路径尚未核实；按只读安全边界不读取远端文件。",
+      "not_found": "未在已核实的工作目录中找到该作业对应的日志文件。",
+      "unavailable": "当前无法读取作业日志（可能已断线或远端暂不可达），可稍后点击“刷新详情”重试。",
+      "emptyOk": "日志已读取，当前内容为空。"
+    },
+    "metaConnection": "所属连接",
+    "metaUpdated": "记录采集"
+  },
+  "preview": {
+    "bannerTitle": "离线合成预览模式",
+    "bannerNote": "此页面仅通过 mock_api.js 注入合成作业数据用于前端界面自测，绝不连接真实超算或读取本机配置；正式桌面入口为 index.html。",
+    "scenarioLabel": "切换合成状态：",
+    "scenarios": {
+      "disconnected": "未连接",
+      "not_configured": "未配置连接",
+      "mixed": "已连接 · 混合队列",
+      "empty": "已连接 · 空队列",
+      "stale_cached": "断线过期 · 保留缓存",
+      "first_failure": "首次连接失败"
+    }
+  },
+  "projects": {
+    "title": "项目",
+    "open": "打开 / 导入项目",
+    "select": "选择项目",
+    "picking": "正在等待目录选择…",
+    "empty": "暂无登记项目。可导入已有工作台项目或普通科研目录。",
+    "choose": "请选择一个项目。",
+    "loading": "正在读取本地项目…",
+    "local": "本地台账 · {count} 条记录 · 不代表在线状态",
+    "noRuns": "这个项目没有本地运行记录。",
+    "run": "轮次",
+    "tool": "程序",
+    "job": "Slurm 作业号",
+    "savedState": "台账调度状态",
+    "notSubmitted": "未提交",
+    "added": "项目已加入。",
+    "registered": "该项目已登记。",
+    "invalid": "目录不合格，或已有工作台台账无法识别。",
+    "cancelled": "已取消目录选择。",
+    "busy": "已有目录选择窗口。",
+    "unavailable": "无法导入项目。",
+    "readError": "无法读取本地项目记录。"
+  }
+}
