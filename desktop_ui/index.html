@@ -47,9 +47,8 @@
           </div>
 
           <div class="segmented-tabs" role="tablist">
-            <button type="button" class="seg-btn active" data-assoc-filter="all" data-i18n="filters.assocAll"></button>
-            <button type="button" class="seg-btn" data-assoc-filter="linked" data-i18n="filters.assocLinked"></button>
-            <button type="button" class="seg-btn" data-assoc-filter="unlinked" data-i18n="filters.assocUnlinked"></button>
+            <button type="button" class="seg-btn active" data-assoc-filter="project" data-i18n="filters.assocProject"></button>
+            <button type="button" class="seg-btn" data-assoc-filter="all" data-i18n="filters.assocAll"></button>
           </div>
 
           <div class="search-wrap">
@@ -113,6 +112,7 @@
                 <select id="connectionSelect" class="select-input"></select>
               </label>
               <button type="button" class="btn btn-primary" id="connectBtn"></button>
+              <button type="button" class="btn" id="disconnectBtn" data-i18n="connection.disconnectBtn" hidden></button>
             </div>
           </div>
 

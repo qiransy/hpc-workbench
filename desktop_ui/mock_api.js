@@ -10,21 +10,72 @@
     { id: "conn_demo_west", label: "DemoCluster-West (Registered)" }
   ];
 
+  const PROJECTS = [
+    { id: "proj_synth_a", label: "SynthMol-A", kind: "workbench" },
+    { id: "proj_synth_b", label: "SynthCluster-B", kind: "folder" }
+  ];
+
+  const PROJECT_RUNS = {
+    proj_synth_a: [
+      { run_id: "90105_27", software: "gaussian", job_id: "90105_27", slurm_state_code: "FAILED" },
+      { run_id: "90105_14", software: "gaussian", job_id: "90105_14", slurm_state_code: "COMPLETED" },
+      { run_id: "90105_09", software: "gaussian", job_id: "90105_09", slurm_state_code: "FAILED" },
+      { run_id: "90105_02", software: "gaussian", job_id: "90105_02", slurm_state_code: "COMPLETED" },
+      { run_id: "run_004", software: "gaussian", job_id: "90104", slurm_state_code: "FAILED" },
+      { run_id: "run_005", software: "gaussian", job_id: "90102_0", slurm_state_code: "PENDING" }
+    ],
+    proj_synth_b: [
+      { run_id: "run_002", software: "crest", job_id: "90103", slurm_state_code: "COMPLETED" }
+    ]
+  };
+
   const MIXED_JOBS = [
     {
-      id: "90101",
-      scheduler_state: "RUNNING",
-      exit_code: null,
-      source: "queue",
-      project: { label: "SynthMol-A", run_id: "run_004" },
-      program_status: "running"
+      id: "90105_27",
+      scheduler_state: "FAILED",
+      exit_code: "1:0",
+      source: "history",
+      project: { id: "proj_synth_a", label: "SynthMol-A", run_id: "90105_27" },
+      program_status: "unverified"
+    },
+    {
+      id: "90105_14",
+      scheduler_state: "COMPLETED",
+      exit_code: "0:0",
+      source: "history",
+      project: { id: "proj_synth_a", label: "SynthMol-A", run_id: "90105_14" },
+      program_status: "unverified"
+    },
+    {
+      id: "90105_09",
+      scheduler_state: "FAILED",
+      exit_code: "1:0",
+      source: "history",
+      project: { id: "proj_synth_a", label: "SynthMol-A", run_id: "90105_09" },
+      program_status: "unverified"
+    },
+    {
+      id: "90105_02",
+      scheduler_state: "COMPLETED",
+      exit_code: "0:0",
+      source: "history",
+      project: { id: "proj_synth_a", label: "SynthMol-A", run_id: "90105_02" },
+      program_status: "unverified"
+    },
+    {
+      id: "90104",
+      scheduler_state: "FAILED",
+      exit_code: "1:0",
+      source: "history",
+      project: { id: "proj_synth_a", label: "SynthMol-A", run_id: "run_004" },
+      program_status: "unverified"
     },
     {
       id: "90102_0",
       scheduler_state: "PENDING",
       exit_code: null,
       source: "queue",
-      project: { label: "SynthMol-A", run_id: "run_005" },
+      project: { id: "proj_synth_a", label: "SynthMol-A", run_id: "run_005" },
       program_status: "unverified"
     },
     {
@@ -32,24 +83,8 @@
       scheduler_state: "COMPLETED",
       exit_code: "0:0",
       source: "history",
-      project: { label: "SynthMol-A", run_id: "run_002" },
+      project: { id: "proj_synth_b", label: "SynthCluster-B", run_id: "run_002" },
       program_status: "succeeded"
-    },
-    {
-      id: "90104",
-      scheduler_state: "COMPLETED",
-      exit_code: "0:0",
-      source: "history",
-      project: { label: "SynthCluster-B", run_id: "run_003" },
-      program_status: "failed"
-    },
-    {
-      id: "90105",
-      scheduler_state: "FAILED",
-      exit_code: "1:0",
-      source: "history",
-      project: { label: "SynthCluster-B", run_id: "run_001" },
-      program_status: "failed"
     },
     {
       id: "90106",
@@ -58,27 +93,71 @@
       source: "queue",
       project: null,
       program_status: "unverified"
-    },
-    {
-      id: "90107",
-      scheduler_state: "UNKNOWN",
-      exit_code: null,
-      source: "unconfirmed",
-      project: null,
-      program_status: "unverified"
     }
   ];
 
   const JOB_LOGS = {
-    "90101": {
+    "90105_27": {
       status: "ok",
-      program_status: "running",
+      program_status: "failed",
+      reason_code: "optimization_steps_exceeded",
+      candidate: "x026",
+      step: 70,
+      max_steps: 70,
+      convergence: {
+        maximum_force: { value: 0.000182, threshold: 0.00045, passed: true },
+        rms_force: { value: 0.000094, threshold: 0.0003, passed: true },
+        maximum_displacement: { value: 0.006412, threshold: 0.0018, passed: false },
+        rms_displacement: { value: 0.002935, threshold: 0.0012, passed: false }
+      },
       text: [
-        "Synthetic solver run started (offline UI preview only)",
-        "Step 1/4 converged: E = -152.418203 Eh",
-        "Step 2/4 optimizing gradient norm: 0.00142",
-        "Literal safety probe: <script>xss_test</script> & <b>not html</b>"
+        "Number of steps exceeded, NStep= 70",
+        "Step number 70 out of a maximum of 70",
+        "Maximum Force 0.000182 0.000450 YES",
+        "RMS Force 0.000094 0.000300 YES",
+        "Maximum Displacement 0.006412 0.001800 NO",
+        "RMS Displacement 0.002935 0.001200 NO",
+        "Literal safety probe: <script>xss_test</script> & <b>not html</b>",
+        "Error termination"
       ].join("\n")
+    },
+    "90105_14": {
+      status: "ok",
+      program_status: "failed",
+      reason_code: "scf_not_converged",
+      candidate: "x014",
+      step: null,
+      max_steps: null,
+      convergence: {},
+      text: [
+        "Convergence failure",
+        "Error termination"
+      ].join("\n")
+    },
+    "90105_09": {
+      status: "ok",
+      program_status: "failed",
+      reason_code: "gaussian_error",
+      candidate: "x009",
+      step: null,
+      max_steps: null,
+      convergence: {},
+      text: "Error termination"
+    },
+    "90105_02": {
+      status: "ok",
+      program_status: "succeeded",
+      reason_code: null,
+      candidate: "x002",
+      step: null,
+      max_steps: null,
+      convergence: {},
+      text: "Normal termination of Gaussian"
+    },
+    "90104": {
+      status: "unavailable",
+      program_status: "unverified",
+      text: ""
     },
     "90102_0": {
       status: "not_found",
@@ -93,29 +172,7 @@
         "CREST TERMINATED NORMALLY"
       ].join("\n")
     },
-    "90104": {
-      status: "ok",
-      program_status: "failed",
-      text: [
-        "Macro iteration 120: deltaE = 4.21e-03",
-        "Macro iteration 125: SCF convergence failed",
-        "ORCA FINISHED BY ERROR TERMINATION"
-      ].join("\n")
-    },
-    "90105": {
-      status: "ok",
-      program_status: "failed",
-      text: [
-        "Link 502 aborted after maximum cycles",
-        "Error termination via Lnk1e"
-      ].join("\n")
-    },
     "90106": {
-      status: "unverified",
-      program_status: "unverified",
-      text: ""
-    },
-    "90107": {
       status: "unverified",
       program_status: "unverified",
       text: ""
@@ -197,12 +254,39 @@
     const parsed = new URL(rawUrl, window.location.href);
     const pathname = parsed.pathname;
 
+    if (pathname.endsWith("/api/projects")) {
+      return jsonResponse(200, { projects: PROJECTS });
+    }
+
+    if (pathname.endsWith("/api/project")) {
+      const id = parsed.searchParams.get("id");
+      const found = PROJECTS.find((p) => p.id === id);
+      if (!found) return jsonResponse(404, { error_key: "not_found" });
+      return jsonResponse(200, {
+        source: "local",
+        project_id: found.id,
+        label: found.label,
+        runs: PROJECT_RUNS[found.id] || []
+      });
+    }
+
+    if (pathname.endsWith("/api/projects/pick")) {
+      return jsonResponse(200, { status: "cancelled" });
+    }
+
     if (pathname.endsWith("/api/connections")) {
       if (activeScenario === "not_configured") {
-        return jsonResponse(200, { mode: "live-readonly", connections: [], selected: null });
+        return jsonResponse(200, { mode: "live-readonly", connections: [], selected: null, active: null });
       }
-      const selected = activeScenario === "disconnected" ? null : "conn_demo_east";
-      return jsonResponse(200, { mode: "live-readonly", connections: CONNECTIONS, selected });
+      const selected = activeScenario === "disconnected" ? CONNECTIONS[0].id : "conn_demo_east";
+      const active = activeScenario === "disconnected" ? null : "conn_demo_east";
+      return jsonResponse(200, { mode: "live-readonly", connections: CONNECTIONS, selected, active });
+    }
+
+    if (pathname.endsWith("/api/disconnect")) {
+      activeScenario = "disconnected";
+      updatePreviewButtons();
+      return jsonResponse(200, snapshotForScenario(null));
     }
 
     if (pathname.endsWith("/api/connect")) {
@@ -240,8 +324,19 @@
       if (!job) {
         return jsonResponse(404, { error_key: "not_found" });
       }
-      const log = JOB_LOGS[jobId] || { status: "unavailable", program_status: job.program_status, text: "" };
-      return jsonResponse(200, { job, log });
+      if (activeScenario === "stale_cached") {
+        return jsonResponse(200, {
+          job: { ...job },
+          log: {
+            status: job.project ? "unavailable" : "unverified",
+            text: "",
+            program_status: job.program_status
+          }
+        });
+      }
+      const rawLog = JOB_LOGS[jobId] || { status: "unavailable", program_status: job.program_status, text: "" };
+      const detailJob = { ...job, program_status: rawLog.program_status || job.program_status };
+      return jsonResponse(200, { job: detailJob, log: rawLog });
     }
 
     return originalFetch(input, init);

@@ -64,9 +64,8 @@
           </div>
 
           <div class="segmented-tabs" role="tablist">
-            <button type="button" class="seg-btn active" data-assoc-filter="all" data-i18n="filters.assocAll"></button>
-            <button type="button" class="seg-btn" data-assoc-filter="linked" data-i18n="filters.assocLinked"></button>
-            <button type="button" class="seg-btn" data-assoc-filter="unlinked" data-i18n="filters.assocUnlinked"></button>
+            <button type="button" class="seg-btn active" data-assoc-filter="project" data-i18n="filters.assocProject"></button>
+            <button type="button" class="seg-btn" data-assoc-filter="all" data-i18n="filters.assocAll"></button>
           </div>
 
           <div class="search-wrap">
@@ -95,6 +94,19 @@
       </aside>
 
       <main class="main-panel" id="mainPanel">
+        <section class="card projects-card" id="projectsPanel">
+          <div class="card-header">
+            <h2 class="card-title" data-i18n="projects.title"></h2>
+            <button type="button" class="btn btn-sm btn-primary" id="projectImport" data-i18n="projects.open"></button>
+          </div>
+          <label class="field-inline">
+            <span class="field-label" data-i18n="projects.select"></span>
+            <select id="projectSelect" class="select-input"></select>
+          </label>
+          <p id="projectFeedback" class="project-feedback" role="status"></p>
+          <div id="projectRecords"></div>
+        </section>
+
         <section class="card connection-card" id="connectionPanel">
           <div class="card-header" style="margin-bottom:0;">
             <div class="card-title-group">
@@ -117,6 +129,7 @@
                 <select id="connectionSelect" class="select-input"></select>
               </label>
               <button type="button" class="btn btn-primary" id="connectBtn"></button>
+              <button type="button" class="btn" id="disconnectBtn" data-i18n="connection.disconnectBtn" hidden></button>
             </div>
           </div>
 

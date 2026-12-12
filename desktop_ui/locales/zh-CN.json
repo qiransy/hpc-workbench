@@ -17,14 +17,15 @@
     "testBtn": "测试连接",
     "retestBtn": "重新测试",
     "testingBtn": "正在连接...",
+    "disconnectBtn": "断开连接",
     "statusLabel": "连接状态",
     "pollLabel": "自动同步间隔",
     "pollValue": "每 {seconds} 秒",
     "pollPaused": "连接后按服务端建议自动轮询",
     "nextPollIn": "{seconds} 秒后同步",
     "cooldownHint": "请稍候再试（受最小重试间隔限制）",
-    "localHint": "仅复用本机已登记的工作台项目连接，不在界面收集账号或密码。",
-    "notConfiguredGuide": "请使用首页的「打开 / 导入项目」选择已有配置的工作台项目。",
+    "localHint": "复用本机 Bitvise 连接。选择连接后点击「测试连接」。",
+    "notConfiguredGuide": "连接由本机 Bitvise 配置提供。项目及本地历史可离线查看。",
     "status": {
       "disconnected": "未连接",
       "connected": "已连接",
@@ -36,7 +37,11 @@
     "connection_not_configured": "本机尚未配置可用的工作台连接。",
     "not_found": "未找到对应的作业记录。",
     "rate_limited": "连接测试或刷新过于频繁，请按重试间隔稍候再试。",
-    "request_failed": "无法连接本地桌面服务或响应异常。"
+    "request_failed": "无法连接本地桌面服务或响应异常。",
+    "history_unavailable": "活动队列已连接，但部分历史账务查询失败，以下可能保留上次缓存记录。",
+    "disconnect_unconfirmed": "已停止界面同步，本地服务未确认断开。可重试断开。",
+    "forbidden": "本地桌面服务拒绝了此次请求。",
+    "bad_request": "请求参数无效。"
   },
   "kpi": {
     "totalLabel": "可见作业",
@@ -52,8 +57,8 @@
   },
   "filters": {
     "assocAll": "全部作业",
-    "assocLinked": "已关联项目",
-    "assocUnlinked": "未关联项目",
+    "assocProject": "当前项目",
+    "noProjectJobs": "当前连接没有已核实属于该项目的作业。",
     "stateAll": "全部",
     "stateQueued": "排队",
     "stateRunning": "运行",
@@ -70,7 +75,7 @@
     "serviceUnavailableTitle": "本地桌面服务暂不可达",
     "serviceUnavailableDesc": "未能从本地桌面服务获取已配置连接列表（{error}）。正式运行请通过 hpc_desktop.py 启动本界面。",
     "notConfiguredTitle": "本机暂无已配置连接",
-    "notConfiguredDesc": "从首页导入已有工作台项目可复用其本机连接。",
+    "notConfiguredDesc": "可先查看项目及本地历史。配置本机 Bitvise 连接后可查询 Slurm。",
     "firstFailureTitle": "首次连接未成功",
     "firstFailureDesc": "当前尚无已缓存的队列快照（{error}）。请确认本机网络与对应连接状态后重新测试。",
     "staleBanner": "连接已断开或同步失败（{error}）：以下继续展示上次成功同步（{time}）的只读记录，当前队列可能已变化。",
@@ -153,8 +158,68 @@
     "logNotice": {
       "unverified": "该作业未关联本机已登记的工作台项目，或日志路径尚未核实；按只读安全边界不读取远端文件。",
       "not_found": "未在已核实的工作目录中找到该作业对应的日志文件。",
-      "unavailable": "当前无法读取作业日志（可能已断线或远端暂不可达），可稍后点击“刷新详情”重试。",
+      "unavailable": "集群当前已连接，但暂无法读取该作业的诊断日志；可稍后点击“刷新详情”重试。",
       "emptyOk": "日志已读取，当前内容为空。"
+    },
+    "diagnosis": {
+      "catCalcFailed": "计算失败",
+      "catLogUnavailable": "日志不可用",
+      "catConnFailed": "连接失败",
+      "candidateBadge": "构象 {candidate}",
+      "candidateLabel": "构象编号",
+      "connFailedTitle": "连接失败，无法获取实时诊断日志",
+      "connFailedDesc": "未能联系目标集群或本地桌面服务（{error}）。此状态仅反映连接故障，不代表该作业计算失败或日志文件缺失。",
+      "connFailedStaleDesc": "当前与集群连接中断，暂无法读取远端诊断日志。此提示仅反映连接故障，不代表该作业计算失败或日志缺失；恢复连接后请点击“刷新详情”。",
+      "connFailedCachedHint": "上次成功同步记录：{status}",
+      "logUnavailableTitle": {
+        "unavailable": "诊断日志暂不可用",
+        "not_found": "未找到诊断日志文件",
+        "unverified": "诊断日志未核验（不读取远端文件）"
+      },
+      "logUnavailableDesc": {
+        "unavailable": "集群已连接，但未能读取该作业的诊断日志。此状态属于日志不可用，不代表计算已失败；请稍后点击“刷新详情”重试。",
+        "not_found": "集群已连接，但在已核实的工作目录中未找到对应的诊断日志文件（可能尚未生成或已清理），无法据此判定计算结果。",
+        "unverified": "该作业未关联本机已登记项目，或工作目录与输入校验未通过；按只读安全边界不读取远端日志，程序终止结果尚未核验。"
+      },
+      "logUnavailableFailedExitCaution": "Slurm 仅记录了调度状态（{state}），缺少可用程序诊断日志，不能仅凭调度退出码推断计算失败原因。",
+      "reasons": {
+        "optimization_steps_exceeded": "几何优化步数超限",
+        "scf_not_converged": "SCF 未收敛",
+        "gaussian_error": "Gaussian 异常终止",
+        "unknown": "计算异常终止（{code}）",
+        "programFailedGeneric": "程序异常终止"
+      },
+      "reasonDesc": {
+        "optimization_steps_exceeded": "几何优化达到最大步数上限后仍未满足全部收敛判据，请检查下方各项受力与位移收敛状态。",
+        "scf_not_converged": "自洽场（SCF）电子结构迭代未能收敛，计算提前终止。",
+        "gaussian_error": "诊断日志检测到 Gaussian 异常终止，未归类为步数超限或 SCF 不收敛，可展开下方原始诊断证据核查。",
+        "unknown": "后端返回失败代码 {code}，可展开下方原始诊断证据核查具体终止行。",
+        "programFailedGeneric": "检测到计算程序异常终止；即使 Slurm 退出码为 0:0，仍需核对程序输出。"
+      },
+      "optProgressTitle": "优化步数",
+      "optStepOfMax": "第 {step} / {max} 步",
+      "optMaxOnly": "已达最大步数上限 {max} 步",
+      "optStepOnly": "第 {step} 步",
+      "convergenceTitle": "收敛指标",
+      "convergenceSummary": "已达标 {passed} / {total} 项",
+      "convColMetric": "收敛项",
+      "convColValue": "当前值",
+      "convColThreshold": "收敛阈值",
+      "convColStatus": "判定",
+      "convPass": "达标",
+      "convFail": "未达标",
+      "convUnknown": "未知",
+      "convMetrics": {
+        "maximum_force": "最大受力",
+        "rms_force": "均方根受力",
+        "maximum_displacement": "最大位移",
+        "rms_displacement": "均方根位移"
+      },
+      "rawEvidenceTitle": "原始诊断证据（默认折叠）",
+      "rawEvidenceToggle": "展开 / 收起",
+      "rawEvidenceLines": "{count} 行",
+      "rawEvidenceEmpty": "空内容",
+      "rawEvidenceScopeNote": "仅展示后端过滤后的受限诊断行（不含坐标、命令行或本机路径）。"
     },
     "metaConnection": "所属连接",
     "metaUpdated": "记录采集"

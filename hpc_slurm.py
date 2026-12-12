@@ -311,6 +311,55 @@ print(json.dumps(result, ensure_ascii=True))
             logs.update(json.loads(self._must(command, "读取本轮日志")))
         return logs
 
+    def gaussian_task_tail(self, where, task):
+        """Read only the Gaussian array member selected by the submission manifest."""
+        where = remote_path(where)
+        if not re.fullmatch(r"[1-9][0-9]{0,7}", task):
+            raise ValueError("Invalid array index")
+        script = r"""
+import json, os, re, stat, sys
+from pathlib import Path
+
+root, number = sys.argv[1:]
+def read_file(path, tail=False):
+    if path.resolve() != path or not path.is_file():
+        raise ValueError
+    fd = os.open(str(path), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+                 | getattr(os, "O_BINARY", 0))
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError
+        if tail:
+            stream.seek(max(0, info.st_size - 131072))
+            return stream.read(131072)
+        if info.st_size > 1048576:
+            raise ValueError
+        return stream.read(1048576)
+
+try:
+    base = Path(root)
+    inputs = base / "inputs"
+    names = read_file(inputs / "candidates.txt").decode("ascii").splitlines()
+    name = names[int(number) - 1]
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", name):
+        raise ValueError
+    folder = base / ("task_" + number)
+    original = read_file(inputs / (name + ".gjf"))
+    if not original or original != read_file(folder / (name + ".gjf")):
+        raise ValueError
+    log = folder / (name + ".log")
+    if not log.exists():
+        print(json.dumps({"status": "not_found"}))
+    else:
+        data = read_file(log, True).decode("utf-8", "replace")
+        print(json.dumps({"status": "ok", "candidate": name, "text": data}))
+except (IndexError, OSError, ValueError, RuntimeError):
+    print(json.dumps({"status": "unverified"}))
+"""
+        command = f"python3 -I -B -S -c {quote(script)} {quote(where)} {quote(task)}"
+        return json.loads(self._must(command, "读取已核实的 Gaussian 阵列日志", timeout=25))
+
     def cancel(self, jid, tasks):
         ids = [f"{jid}_{task}" for task in tasks] if tasks else [jid]
         if any(not re.fullmatch(r"\d+(?:_\d+)?", i) for i in ids):

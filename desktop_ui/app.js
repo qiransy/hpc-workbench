@@ -16,19 +16,18 @@ const FAILED_STATES = new Set([
   "SPECIAL_EXIT"
 ]);
 
-const LOG_TERMINATION_PATTERNS = [
-  /Normal termination of Gaussian[^\r\n]*/i,
-  /Error termination[^\r\n]*/i,
-  /CREST TERMINATED NORMALLY[^\r\n]*/i,
-  /ORCA TERMINATED NORMALLY[^\r\n]*/i,
-  /ORCA FINISHED BY ERROR TERMINATION[^\r\n]*/i,
-  /SCF convergence failed[^\r\n]*/i,
-  /ABORTING THE RUN[^\r\n]*/i,
-  /slurmstepd: error:[^\r\n]*/i,
-  /CANCELLED AT [^\r\n]*/i,
-  /DUE TO TIME LIMIT[^\r\n]*/i,
-  /OUT_OF_MEMORY[^\r\n]*/i
+const CONVERGENCE_ORDER = [
+  "maximum_force",
+  "rms_force",
+  "maximum_displacement",
+  "rms_displacement"
 ];
+
+const KNOWN_REASON_CODES = new Set([
+  "optimization_steps_exceeded",
+  "scf_not_converged",
+  "gaussian_error"
+]);
 
 const state = {
   lang: "zh-CN",
@@ -43,7 +42,7 @@ const state = {
   nextPollAt: null,
   errorKey: null,
   jobs: [],
-  assocFilter: "all",
+  assocFilter: "project",
   stateFilter: "all",
   search: "",
   selectedJobId: null,
@@ -51,7 +50,9 @@ const state = {
   detailErrorKey: null,
   detailData: null,
   detailSeq: 0,
+  connectionEpoch: 0,
   connecting: false,
+  disconnecting: false,
   pollingInFlight: false,
   pollTimer: null,
   countdownTimer: null,
@@ -259,11 +260,14 @@ function connectionLabelById(id) {
   return found ? found.label : id || "";
 }
 
+function scopedJobs() {
+  return state.assocFilter === "all" ? state.jobs :
+    state.jobs.filter((job) => projectList.selected && job.project?.id === projectList.selected);
+}
+
 function filteredJobs() {
   const q = state.search.trim().toLowerCase();
-  return state.jobs.filter((job) => {
-    if (state.assocFilter === "linked" && !job.project) return false;
-    if (state.assocFilter === "unlinked" && job.project) return false;
+  return scopedJobs().filter((job) => {
     if (state.stateFilter !== "all" && jobBucket(job) !== state.stateFilter) return false;
     if (!q) return true;
     const haystack = [
@@ -283,17 +287,226 @@ function filteredJobs() {
   });
 }
 
-function extractTerminationExcerpt(text) {
-  if (!text) return "";
-  const matches = [];
-  for (const line of String(text).split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    if (LOG_TERMINATION_PATTERNS.some((pattern) => pattern.test(trimmed))) {
-      matches.push(trimmed);
-    }
+function knownLogStatus(status) {
+  return status === "ok" || status === "unverified" || status === "not_found" || status === "unavailable"
+    ? status
+    : "unavailable";
+}
+
+function parseOptionalInt(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isInteger(num) && num >= 0 ? num : null;
+}
+
+function formatMetricValue(value) {
+  if (value === null || value === undefined || value === "") return "-";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return String(value);
+  if (num !== 0 && Math.abs(num) < 1e-5) return num.toExponential(3);
+  return num.toFixed(6);
+}
+
+function reasonTitle(reasonCode) {
+  if (!reasonCode) return t("detail.diagnosis.reasons.programFailedGeneric");
+  const code = String(reasonCode);
+  if (KNOWN_REASON_CODES.has(code)) {
+    return t(`detail.diagnosis.reasons.${code}`);
   }
-  return matches.slice(-3).join("\n");
+  return t("detail.diagnosis.reasons.unknown", { code });
+}
+
+function reasonDescription(reasonCode) {
+  if (!reasonCode) return t("detail.diagnosis.reasonDesc.programFailedGeneric");
+  const code = String(reasonCode);
+  if (KNOWN_REASON_CODES.has(code)) {
+    return t(`detail.diagnosis.reasonDesc.${code}`);
+  }
+  return t("detail.diagnosis.reasonDesc.unknown", { code });
+}
+
+function metricLabel(metricKey) {
+  const key = `detail.diagnosis.convMetrics.${metricKey}`;
+  const translated = t(key);
+  return translated === key ? String(metricKey) : translated;
+}
+
+function orderedConvergenceEntries(convergenceObj) {
+  if (!convergenceObj || typeof convergenceObj !== "object" || Array.isArray(convergenceObj)) {
+    return [];
+  }
+  const keys = Object.keys(convergenceObj).filter((key) => {
+    const item = convergenceObj[key];
+    return item && typeof item === "object";
+  });
+  const known = CONVERGENCE_ORDER.filter((key) => keys.includes(key));
+  const extra = keys.filter((key) => !CONVERGENCE_ORDER.includes(key));
+  return [...known, ...extra].map((key) => ({ key, ...convergenceObj[key] }));
+}
+
+function stepProgressText(step, maxSteps) {
+  if (step !== null && maxSteps !== null) {
+    return t("detail.diagnosis.optStepOfMax", { step, max: maxSteps });
+  }
+  if (maxSteps !== null) {
+    return t("detail.diagnosis.optMaxOnly", { max: maxSteps });
+  }
+  if (step !== null) {
+    return t("detail.diagnosis.optStepOnly", { step });
+  }
+  return "";
+}
+
+function renderOptimizationPanel(step, maxSteps, convergenceEntries, isFailed) {
+  const panel = el("div", "opt-diagnosis-panel");
+
+  if (step !== null || maxSteps !== null) {
+    const progBlock = el("div", "opt-progress-block");
+    const progTop = el("div", "opt-progress-top");
+    progTop.appendChild(el("span", "opt-section-label", t("detail.diagnosis.optProgressTitle")));
+    progTop.appendChild(el("span", "opt-step-value mono", stepProgressText(step, maxSteps)));
+    progBlock.appendChild(progTop);
+
+    if (step !== null && maxSteps !== null && maxSteps > 0) {
+      const pct = Math.max(0, Math.min(100, Math.round((step / maxSteps) * 100)));
+      const track = el("div", "opt-progress-track");
+      const fill = el("div", `opt-progress-fill${isFailed ? " danger" : ""}`);
+      fill.style.width = `${pct}%`;
+      track.appendChild(fill);
+      progBlock.appendChild(track);
+    }
+    panel.appendChild(progBlock);
+  }
+
+  if (convergenceEntries.length > 0) {
+    const convBlock = el("div", "convergence-block");
+    const convHeader = el("div", "convergence-header");
+    convHeader.appendChild(el("span", "opt-section-label", t("detail.diagnosis.convergenceTitle")));
+
+    const passedCount = convergenceEntries.filter((entry) => entry.passed === true).length;
+    const allPassed = passedCount === convergenceEntries.length;
+    convHeader.appendChild(
+      el(
+        "span",
+        `pill ${allPassed ? "pill-success" : "pill-danger"}`,
+        t("detail.diagnosis.convergenceSummary", { passed: passedCount, total: convergenceEntries.length })
+      )
+    );
+    convBlock.appendChild(convHeader);
+
+    const tableWrap = el("div", "convergence-table-wrap");
+    const table = el("table", "convergence-table");
+    const headRow = table.createTHead().insertRow();
+    const columns = [
+      { key: "convColMetric", cls: "" },
+      { key: "convColValue", cls: "conv-num" },
+      { key: "convColThreshold", cls: "conv-num" },
+      { key: "convColStatus", cls: "conv-status" }
+    ];
+    for (const col of columns) {
+      const th = el("th", col.cls, t(`detail.diagnosis.${col.key}`));
+      th.scope = "col";
+      headRow.appendChild(th);
+    }
+
+    const tbody = table.createTBody();
+    for (const entry of convergenceEntries) {
+      const tr = tbody.insertRow();
+      if (entry.passed === false) {
+        tr.className = "conv-row-fail";
+      }
+      tr.appendChild(el("td", "conv-metric-name", metricLabel(entry.key)));
+      tr.appendChild(el("td", "conv-num mono", formatMetricValue(entry.value)));
+      tr.appendChild(el("td", "conv-num mono", formatMetricValue(entry.threshold)));
+
+      const statusTd = el("td", "conv-status");
+      const pillCls = entry.passed === true ? "pill-success" : entry.passed === false ? "pill-danger" : "pill-neutral";
+      const pillText =
+        entry.passed === true
+          ? t("detail.diagnosis.convPass")
+          : entry.passed === false
+            ? t("detail.diagnosis.convFail")
+            : t("detail.diagnosis.convUnknown");
+      statusTd.appendChild(el("span", `pill ${pillCls}`, pillText));
+      tr.appendChild(statusTd);
+    }
+
+    tableWrap.appendChild(table);
+    convBlock.appendChild(tableWrap);
+    panel.appendChild(convBlock);
+  }
+
+  return panel;
+}
+
+function renderRawEvidenceDetails(logStatus, logText) {
+  const details = el("details", "raw-evidence-details");
+  const summary = el("summary", "raw-evidence-summary");
+
+  const left = el("span", "raw-evidence-summary-left");
+  const chevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  chevron.setAttribute("class", "raw-evidence-chevron");
+  chevron.setAttribute("viewBox", "0 0 24 24");
+  chevron.setAttribute("fill", "none");
+  chevron.setAttribute("stroke", "currentColor");
+  chevron.setAttribute("stroke-width", "2.2");
+  chevron.setAttribute("stroke-linecap", "round");
+  chevron.setAttribute("stroke-linejoin", "round");
+  chevron.setAttribute("aria-hidden", "true");
+  const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  poly.setAttribute("points", "9 18 15 12 9 6");
+  chevron.appendChild(poly);
+  left.appendChild(chevron);
+
+  left.appendChild(el("span", "", t("detail.diagnosis.rawEvidenceTitle")));
+  left.appendChild(
+    el("span", "pill pill-success", `${t("detail.logStatusLabel")}: ${t(`detail.logStatus.${logStatus}`)}`)
+  );
+
+  const lineCount = logText ? logText.split(/\r?\n/).filter((line) => line.length > 0).length : 0;
+  left.appendChild(
+    el(
+      "span",
+      "pill pill-neutral mono",
+      lineCount > 0 ? t("detail.diagnosis.rawEvidenceLines", { count: lineCount }) : t("detail.diagnosis.rawEvidenceEmpty")
+    )
+  );
+  summary.appendChild(left);
+  summary.appendChild(el("span", "raw-evidence-toggle-hint", t("detail.diagnosis.rawEvidenceToggle")));
+  details.appendChild(summary);
+
+  const body = el("div", "raw-evidence-body");
+  if (logText) {
+    const toolbar = el("div", "raw-evidence-toolbar");
+    toolbar.appendChild(el("span", "raw-evidence-note", t("detail.diagnosis.rawEvidenceScopeNote")));
+
+    const copyBtn = el("button", "btn btn-sm", t("detail.copyLogBtn"));
+    copyBtn.type = "button";
+    copyBtn.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(logText);
+        }
+        copyBtn.textContent = t("detail.copiedLogBtn");
+        if (state.copiedTimer) window.clearTimeout(state.copiedTimer);
+        state.copiedTimer = window.setTimeout(() => {
+          copyBtn.textContent = t("detail.copyLogBtn");
+        }, 1600);
+      } catch {
+        // Ignore clipboard failure in restricted webview.
+      }
+    });
+    toolbar.appendChild(copyBtn);
+    body.appendChild(toolbar);
+
+    const pre = el("pre", "log-pre");
+    pre.textContent = logText;
+    body.appendChild(pre);
+  } else {
+    body.appendChild(el("div", "notice-banner neutral", t("detail.logNotice.emptyOk")));
+  }
+  details.appendChild(body);
+  return details;
 }
 
 function applyJobsSnapshot(snapshot, fallbackConnectionId = null) {
@@ -301,6 +514,12 @@ function applyJobsSnapshot(snapshot, fallbackConnectionId = null) {
   const nextConnId = snapshot?.connection_id !== undefined ? snapshot.connection_id : fallbackConnectionId;
   const retrySec = Math.max(30, Math.ceil(Number(snapshot?.retry_after_seconds) || 30));
 
+  if (state.activeConnectionId !== nextConnId) {
+    state.jobs = [];
+    state.lastSuccessAt = null;
+    state.selectedJobId = null;
+    state.detailData = null;
+  }
   state.activeConnectionId = nextConnId;
   state.status = nextStatus;
   state.retryAfterSeconds = retrySec;
@@ -332,15 +551,11 @@ function applyJobsSnapshot(snapshot, fallbackConnectionId = null) {
     }
   }
 
-  if (state.selectedJobId && !state.jobs.some((j) => j.id === state.selectedJobId)) {
+  if (state.selectedJobId && !scopedJobs().some((j) => j.id === state.selectedJobId)) {
     state.selectedJobId = null;
     state.detailData = null;
     state.detailErrorKey = null;
   }
-  if (!state.selectedJobId && state.jobs.length > 0) {
-    state.selectedJobId = state.jobs[0].id;
-  }
-
   scheduleNextPoll();
 }
 
@@ -409,7 +624,7 @@ function renderTopbarAndConnection() {
     select.appendChild(emptyOpt);
     select.disabled = true;
   } else {
-    select.disabled = state.connecting;
+    select.disabled = state.connecting || state.disconnecting;
     const placeholderOpt = el("option", "", t("connection.selectPlaceholder"));
     placeholderOpt.value = "";
     select.appendChild(placeholderOpt);
@@ -428,8 +643,11 @@ function renderTopbarAndConnection() {
   } else {
     const isSameActive = state.selectedConnectionId && state.selectedConnectionId === state.activeConnectionId && state.status !== "disconnected";
     connectBtn.textContent = t(isSameActive ? "connection.retestBtn" : "connection.testBtn");
-    connectBtn.disabled = !state.selectedConnectionId || state.connections.length === 0;
+    connectBtn.disabled = state.disconnecting || !state.selectedConnectionId || state.connections.length === 0;
   }
+  const disconnectBtn = document.getElementById("disconnectBtn");
+  disconnectBtn.hidden = !(state.activeConnectionId || state.disconnecting || state.errorKey === "disconnect_unconfirmed");
+  disconnectBtn.disabled = state.connecting || state.disconnecting;
 
   const intervalEl = document.getElementById("pollIntervalText");
   intervalEl.textContent =
@@ -480,7 +698,8 @@ function renderKpis() {
   let running = 0;
   let completed = 0;
   let failed = 0;
-  for (const job of state.jobs) {
+  const jobs = scopedJobs();
+  for (const job of jobs) {
     const bucket = jobBucket(job);
     if (bucket === "queued") queued += 1;
     else if (bucket === "running") running += 1;
@@ -489,7 +708,7 @@ function renderKpis() {
   }
 
   const items = [
-    { label: t("kpi.totalLabel"), value: state.jobs.length, sub: t("kpi.totalSub"), cls: "" },
+    { label: t("kpi.totalLabel"), value: jobs.length, sub: t("kpi.totalSub"), cls: "" },
     { label: t("kpi.queuedLabel"), value: queued, sub: t("kpi.queuedSub"), cls: "queued" },
     { label: t("kpi.runningLabel"), value: running, sub: t("kpi.runningSub"), cls: "accent" },
     { label: t("kpi.completedLabel"), value: completed, sub: t("kpi.completedSub"), cls: "success" },
@@ -518,7 +737,7 @@ function renderSidebar() {
   const visible = filteredJobs();
   document.getElementById("sidebarCountBadge").textContent = t("filters.visibleCount", {
     visible: visible.length,
-    total: state.jobs.length
+    total: scopedJobs().length
   });
 
   const list = document.getElementById("jobList");
@@ -541,7 +760,9 @@ function renderSidebar() {
   }
 
   if (visible.length === 0) {
-    list.appendChild(el("div", "inline-list-empty", t("filters.noMatches")));
+    const key = state.assocFilter === "project" && !scopedJobs().length
+      ? (projectList.selected ? "filters.noProjectJobs" : "projects.choose") : "filters.noMatches";
+    list.appendChild(el("div", "inline-list-empty", t(key)));
     return;
   }
 
@@ -640,15 +861,33 @@ function renderWorkspaceContent() {
     return;
   }
 
-  const job = state.jobs.find((j) => j.id === state.selectedJobId);
+  const job = scopedJobs().find((j) => j.id === state.selectedJobId);
   if (!job) {
     host.appendChild(renderEmptyStateCard(t("states.noSelectionTitle"), t("states.noSelectionDesc")));
     return;
   }
 
-  const detailJob = state.detailData?.job?.id === job.id ? state.detailData.job : job;
-  const logObj = state.detailData?.job?.id === job.id ? state.detailData.log : null;
+  const hasDetailForJob = state.detailData?.job?.id === job.id;
+  const detailJob = hasDetailForJob ? state.detailData.job : job;
+  const logObj = hasDetailForJob ? state.detailData.log : null;
   const progStatus = logObj?.program_status || detailJob.program_status || "unverified";
+  const logStatus = knownLogStatus(logObj?.status || (detailJob.project ? "unavailable" : "unverified"));
+  const logText = typeof logObj?.text === "string" ? logObj.text : "";
+  const candidate = typeof logObj?.candidate === "string" && logObj.candidate.trim() ? logObj.candidate.trim() : "";
+  const reasonCode = typeof logObj?.reason_code === "string" && logObj.reason_code.trim() ? logObj.reason_code.trim() : null;
+  const step = parseOptionalInt(logObj?.step);
+  const maxSteps = parseOptionalInt(logObj?.max_steps);
+  const convergenceEntries = orderedConvergenceEntries(logObj?.convergence);
+  const hasOptMetrics = step !== null || maxSteps !== null || convergenceEntries.length > 0;
+
+  const isConnectionFailure =
+    state.detailErrorKey === "connection_unavailable" ||
+    state.detailErrorKey === "request_failed" ||
+    (state.status === "stale" && state.errorKey === "connection_unavailable" && logStatus !== "ok");
+  const isOtherDetailError = Boolean(state.detailErrorKey) && !isConnectionFailure;
+  const isCalcFailure = !isConnectionFailure && !isOtherDetailError && (progStatus === "failed" || Boolean(reasonCode));
+  const isLogUnavailable =
+    !state.detailLoading && !isConnectionFailure && !isOtherDetailError && !isCalcFailure && logStatus !== "ok";
 
   const card = el("section", "card");
 
@@ -657,6 +896,9 @@ function renderWorkspaceContent() {
   titleGroup.appendChild(el("h3", "card-title mono", t("job.idPrefix", { id: detailJob.id })));
   titleGroup.appendChild(el("span", "pill pill-neutral", t("detail.readonlyPill")));
   titleGroup.appendChild(el("span", `pill ${schedulerPillClass(detailJob.scheduler_state)}`, schedulerLabel(detailJob.scheduler_state)));
+  if (candidate) {
+    titleGroup.appendChild(el("span", "pill pill-candidate mono", t("detail.diagnosis.candidateBadge", { candidate })));
+  }
   if (hasSilentProgramFailure({ ...detailJob, program_status: progStatus })) {
     titleGroup.appendChild(el("span", "pill pill-danger", t("job.silentFailureBadge")));
   }
@@ -670,6 +912,96 @@ function renderWorkspaceContent() {
   actions.appendChild(refreshDetailBtn);
   header.appendChild(actions);
   card.appendChild(header);
+
+  // Prominent Diagnosis / Connection / Log-Availability Slot (above summary tiles)
+  if (state.detailLoading) {
+    card.appendChild(el("div", "notice-banner info", t("detail.loading")));
+  } else if (isConnectionFailure) {
+    const callout = el("div", "diagnosis-callout conn-failed");
+    const diagHeader = el("div", "diagnosis-header");
+    const diagTitleRow = el("div", "diagnosis-title-row");
+    diagTitleRow.appendChild(el("span", "pill pill-warn-solid", t("detail.diagnosis.catConnFailed")));
+    diagTitleRow.appendChild(el("h4", "diagnosis-title", t("detail.diagnosis.connFailedTitle")));
+    diagHeader.appendChild(diagTitleRow);
+    callout.appendChild(diagHeader);
+
+    const connDesc = state.detailErrorKey
+      ? t("detail.diagnosis.connFailedDesc", { error: localizedError(state.detailErrorKey) })
+      : t("detail.diagnosis.connFailedStaleDesc");
+    callout.appendChild(el("p", "diagnosis-desc", connDesc));
+
+    if (progStatus !== "unverified") {
+      const cachedRow = el("div", "diagnosis-cached-note");
+      cachedRow.appendChild(
+        el("span", `pill ${programPillClass(progStatus)}`, t("detail.diagnosis.connFailedCachedHint", { status: programLabel(progStatus) }))
+      );
+      callout.appendChild(cachedRow);
+    }
+    card.appendChild(callout);
+  } else if (isOtherDetailError) {
+    card.appendChild(
+      el("div", "notice-banner danger", t("detail.loadError", { error: localizedError(state.detailErrorKey) }))
+    );
+  } else if (isCalcFailure) {
+    const callout = el("div", "diagnosis-callout calc-failed");
+    const diagHeader = el("div", "diagnosis-header");
+    const diagTitleRow = el("div", "diagnosis-title-row");
+    diagTitleRow.appendChild(el("span", "pill pill-danger-solid", t("detail.diagnosis.catCalcFailed")));
+    diagTitleRow.appendChild(el("h4", "diagnosis-title", reasonTitle(reasonCode)));
+    diagHeader.appendChild(diagTitleRow);
+
+    const metaPills = el("div", "diagnosis-meta-pills");
+    if (candidate) {
+      metaPills.appendChild(el("span", "pill pill-candidate mono", t("detail.diagnosis.candidateBadge", { candidate })));
+    }
+    const stepBadgeText = stepProgressText(step, maxSteps);
+    if (stepBadgeText) {
+      metaPills.appendChild(el("span", "pill pill-danger mono", stepBadgeText));
+    }
+    if (metaPills.childNodes.length > 0) {
+      diagHeader.appendChild(metaPills);
+    }
+    callout.appendChild(diagHeader);
+    callout.appendChild(el("p", "diagnosis-desc", reasonDescription(reasonCode)));
+
+    if (hasOptMetrics) {
+      callout.appendChild(renderOptimizationPanel(step, maxSteps, convergenceEntries, true));
+    }
+    card.appendChild(callout);
+  } else if (isLogUnavailable) {
+    const callout = el("div", "diagnosis-callout log-unavailable");
+    const diagHeader = el("div", "diagnosis-header");
+    const diagTitleRow = el("div", "diagnosis-title-row");
+    diagTitleRow.appendChild(el("span", "pill pill-muted-solid", t("detail.diagnosis.catLogUnavailable")));
+    diagTitleRow.appendChild(el("h4", "diagnosis-title", t(`detail.diagnosis.logUnavailableTitle.${logStatus}`)));
+    diagHeader.appendChild(diagTitleRow);
+    diagHeader.appendChild(
+      el(
+        "span",
+        `pill ${logStatus === "unverified" ? "pill-warn" : "pill-neutral"}`,
+        `${t("detail.logStatusLabel")}: ${t(`detail.logStatus.${logStatus}`)}`
+      )
+    );
+    callout.appendChild(diagHeader);
+    callout.appendChild(el("p", "diagnosis-desc", t(`detail.diagnosis.logUnavailableDesc.${logStatus}`)));
+
+    if (FAILED_STATES.has(normalizeStateCode(detailJob.scheduler_state))) {
+      callout.appendChild(
+        el(
+          "p",
+          "diagnosis-caution",
+          t("detail.diagnosis.logUnavailableFailedExitCaution", {
+            state: `${schedulerLabel(detailJob.scheduler_state)} (${normalizeStateCode(detailJob.scheduler_state)})`
+          })
+        )
+      );
+    }
+    card.appendChild(callout);
+  } else if (hasOptMetrics) {
+    const callout = el("div", "diagnosis-callout opt-neutral");
+    callout.appendChild(renderOptimizationPanel(step, maxSteps, convergenceEntries, false));
+    card.appendChild(callout);
+  }
 
   const grid = el("div", "detail-summary-grid");
 
@@ -695,7 +1027,9 @@ function renderWorkspaceContent() {
   const progVal = el("div", "detail-tile-value");
   progVal.appendChild(el("span", `pill ${programPillClass(progStatus)}`, programLabel(progStatus)));
   tileProg.appendChild(progVal);
-  tileProg.appendChild(el("div", "detail-tile-sub", t(`detail.programDesc.${progStatus}`)));
+  tileProg.appendChild(
+    el("div", "detail-tile-sub", reasonCode ? reasonTitle(reasonCode) : t(`detail.programDesc.${progStatus}`))
+  );
   grid.appendChild(tileProg);
 
   // 3. Project association & source
@@ -712,81 +1046,37 @@ function renderWorkspaceContent() {
     projVal.appendChild(el("span", "", name));
   }
   tileProj.appendChild(projVal);
-  tileProj.appendChild(
-    el(
-      "div",
-      "detail-tile-sub",
-      `${t("job.sourceLabel")}: ${sourceLabel(detailJob.source)} · ${t("detail.metaConnection")}: ${connectionLabelById(state.activeConnectionId)}`
-    )
-  );
+  const projMetaParts = [
+    `${t("job.sourceLabel")}: ${sourceLabel(detailJob.source)}`,
+    `${t("detail.metaConnection")}: ${connectionLabelById(state.activeConnectionId)}`
+  ];
+  if (candidate) {
+    projMetaParts.unshift(`${t("detail.diagnosis.candidateLabel")}: ${candidate}`);
+  }
+  tileProj.appendChild(el("div", "detail-tile-sub", projMetaParts.join(" · ")));
   grid.appendChild(tileProj);
 
   card.appendChild(grid);
 
-  if (state.detailLoading) {
-    card.appendChild(el("div", "notice-banner info", t("detail.loading")));
-  } else if (state.detailErrorKey) {
-    card.appendChild(
-      el("div", "notice-banner danger", t("detail.loadError", { error: localizedError(state.detailErrorKey) }))
-    );
-  }
-
-  const logStatus = logObj?.status || (detailJob.project ? "unavailable" : "unverified");
-  const logText = typeof logObj?.text === "string" ? logObj.text : "";
-  const excerpt = extractTerminationExcerpt(logText);
-
-  if (excerpt) {
-    const excerptBox = el("div", `excerpt-box${progStatus === "failed" ? " alert" : ""}`);
-    excerptBox.appendChild(el("div", "excerpt-label", t("detail.terminationExcerptLabel")));
-    excerptBox.appendChild(el("div", "excerpt-text mono", excerpt));
-    card.appendChild(excerptBox);
-  }
-
-  const logBar = el("div", "log-header-bar");
-  const logTitleGroup = el("div", "card-title-group");
-  logTitleGroup.appendChild(el("strong", "", t("detail.sectionLog")));
-  const logPillCls =
-    logStatus === "ok"
-      ? "pill-success"
-      : logStatus === "unverified"
-        ? "pill-warn"
-        : logStatus === "not_found"
-          ? "pill-neutral"
-          : "pill-danger";
-  logTitleGroup.appendChild(el("span", `pill ${logPillCls}`, `${t("detail.logStatusLabel")}: ${t(`detail.logStatus.${logStatus}`)}`));
-  logBar.appendChild(logTitleGroup);
-
-  if (logStatus === "ok" && logText) {
-    const copyBtn = el("button", "btn btn-sm", t("detail.copyLogBtn"));
-    copyBtn.type = "button";
-    copyBtn.addEventListener("click", async () => {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(logText);
-        }
-        copyBtn.textContent = t("detail.copiedLogBtn");
-        if (state.copiedTimer) window.clearTimeout(state.copiedTimer);
-        state.copiedTimer = window.setTimeout(() => {
-          copyBtn.textContent = t("detail.copyLogBtn");
-        }, 1600);
-      } catch {
-        // Ignore clipboard failure in restricted webview.
-      }
-    });
-    logBar.appendChild(copyBtn);
-  }
-  card.appendChild(logBar);
-
-  if (logStatus !== "ok") {
-    card.appendChild(el("div", `notice-banner ${logStatus === "unverified" ? "warn" : "neutral"}`, t(`detail.logNotice.${logStatus}`)));
-  } else if (!logText) {
-    card.appendChild(el("div", "notice-banner neutral", t("detail.logNotice.emptyOk")));
-  }
-
-  if (logStatus === "ok") {
-    const pre = el("pre", "log-pre");
-    pre.textContent = logText;
-    card.appendChild(pre);
+  // Raw diagnostic evidence (default collapsed when available; calm notice if failed job has unavailable log)
+  if (!state.detailLoading && !isConnectionFailure && !isOtherDetailError) {
+    if (logStatus === "ok") {
+      card.appendChild(renderRawEvidenceDetails(logStatus, logText));
+    } else if (isCalcFailure) {
+      const logBar = el("div", "log-header-bar");
+      const logTitleGroup = el("div", "card-title-group");
+      logTitleGroup.appendChild(el("strong", "", t("detail.sectionLog")));
+      logTitleGroup.appendChild(
+        el(
+          "span",
+          `pill ${logStatus === "unverified" ? "pill-warn" : "pill-neutral"}`,
+          `${t("detail.logStatusLabel")}: ${t(`detail.logStatus.${logStatus}`)}`
+        )
+      );
+      logBar.appendChild(logTitleGroup);
+      card.appendChild(logBar);
+      card.appendChild(el("div", `notice-banner ${logStatus === "unverified" ? "warn" : "neutral"}`, t(`detail.logNotice.${logStatus}`)));
+    }
   }
 
   host.appendChild(card);
@@ -844,7 +1134,11 @@ async function selectProject(id) {
   projectList.selected = id || null;
   projectList.records = null;
   projectList.loading = Boolean(id);
-  renderProjects();
+  state.assocFilter = "project";
+  state.selectedJobId = null;
+  state.detailData = null;
+  state.detailErrorKey = null;
+  renderAll();
   if (!id) return;
   try {
     const result = await apiGet("./api/project?id=" + encodeURIComponent(id));
@@ -905,18 +1199,31 @@ function renderAll() {
 async function loadJobDetail(jobId) {
   if (!jobId) return;
   const seq = ++state.detailSeq;
+  const epoch = state.connectionEpoch;
   state.detailLoading = true;
   state.detailErrorKey = null;
   renderWorkspaceContent();
 
   try {
     const detail = await apiGet(`./api/job?id=${encodeURIComponent(jobId)}`);
-    if (seq !== state.detailSeq || state.selectedJobId !== jobId) return;
+    if (epoch !== state.connectionEpoch || seq !== state.detailSeq || state.selectedJobId !== jobId) return;
     state.detailData = detail;
     state.detailLoading = false;
     state.detailErrorKey = null;
+    let listUpdated = false;
+    if (detail?.job?.id && detail.job.program_status) {
+      const existing = state.jobs.find((item) => item.id === detail.job.id);
+      if (existing && existing.program_status !== detail.job.program_status) {
+        existing.program_status = detail.job.program_status;
+        listUpdated = true;
+      }
+    }
+    if (listUpdated) {
+      renderKpis();
+      renderSidebar();
+    }
   } catch (err) {
-    if (seq !== state.detailSeq || state.selectedJobId !== jobId) return;
+    if (epoch !== state.connectionEpoch || seq !== state.detailSeq || state.selectedJobId !== jobId) return;
     state.detailLoading = false;
     state.detailErrorKey = err.errorKey || "request_failed";
   }
@@ -933,18 +1240,21 @@ function selectJob(jobId) {
 
 async function pollJobs(forceDetailRefresh = false) {
   if (state.pollingInFlight) return;
-  if (!state.selectedConnectionId && !state.activeConnectionId) return;
+  if (!state.activeConnectionId || state.disconnecting) return;
+  const epoch = state.connectionEpoch;
   state.pollingInFlight = true;
   renderTopbarAndConnection();
 
   try {
     const snapshot = await apiGet("./api/jobs");
+    if (epoch !== state.connectionEpoch) return;
     applyJobsSnapshot(snapshot, state.selectedConnectionId || state.activeConnectionId);
     renderAll();
     if (state.selectedJobId && (forceDetailRefresh || state.detailData?.job?.id !== state.selectedJobId)) {
       await loadJobDetail(state.selectedJobId);
     }
   } catch (err) {
+    if (epoch !== state.connectionEpoch) return;
     const hasCache = Boolean(state.lastSuccessAt && state.jobs.length > 0);
     state.status = "stale";
     state.errorKey = err.errorKey || "connection_unavailable";
@@ -961,14 +1271,13 @@ async function pollJobs(forceDetailRefresh = false) {
 
 async function connectSelected() {
   const connId = state.selectedConnectionId;
-  if (!connId || state.connecting) return;
+  if (!connId || state.connecting || state.disconnecting) return;
   state.connecting = true;
   state.errorKey = null;
   renderTopbarAndConnection();
 
   try {
     const response = await apiPost("./api/connect", { id: connId });
-    state.activeConnectionId = connId;
     if (response && ("jobs" in response || "status" in response)) {
       applyJobsSnapshot(response, connId);
       renderAll();
@@ -992,6 +1301,24 @@ async function connectSelected() {
   }
 }
 
+async function disconnectCurrent() {
+  if (state.connecting || state.disconnecting) return;
+  state.disconnecting = true;
+  state.connectionEpoch++;
+  state.detailSeq++;
+  state.detailLoading = false;
+  applyJobsSnapshot({ status: "disconnected", connection_id: null });
+  renderAll();
+  try {
+    await apiPost("./api/disconnect", {});
+  } catch {
+    state.errorKey = "disconnect_unconfirmed";
+  } finally {
+    state.disconnecting = false;
+    renderAll();
+  }
+}
+
 async function loadConnectionsAndSync() {
   stopPolling();
   state.errorKey = null;
@@ -1000,7 +1327,7 @@ async function loadConnectionsAndSync() {
     state.connectionsLoaded = true;
     state.connections = Array.isArray(data?.connections) ? data.connections : [];
     state.selectedConnectionId = data?.selected || null;
-    state.activeConnectionId = data?.selected || null;
+    state.activeConnectionId = data?.active || null;
 
     if (!state.connections.length && !state.selectedConnectionId) {
       state.status = "disconnected";
@@ -1012,7 +1339,7 @@ async function loadConnectionsAndSync() {
       return;
     }
 
-    if (state.selectedConnectionId) {
+    if (state.activeConnectionId) {
       await pollJobs(true);
     } else {
       state.status = "disconnected";
@@ -1051,6 +1378,7 @@ function wireEvents() {
   document.getElementById("connectBtn").addEventListener("click", () => {
     connectSelected();
   });
+  document.getElementById("disconnectBtn").addEventListener("click", disconnectCurrent);
 
   document.getElementById("topbarRefreshBtn").addEventListener("click", () => {
     pollJobs(true);
@@ -1069,7 +1397,11 @@ function wireEvents() {
   document.querySelectorAll("[data-assoc-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.assocFilter = btn.dataset.assocFilter;
-      renderSidebar();
+      if (!scopedJobs().some((job) => job.id === state.selectedJobId)) {
+        state.selectedJobId = null;
+        state.detailData = null;
+      }
+      renderAll();
     });
   });
 

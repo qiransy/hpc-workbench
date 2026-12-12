@@ -17,6 +17,7 @@
     "testBtn": "Test connection",
     "retestBtn": "Retest connection",
     "testingBtn": "Connecting...",
+    "disconnectBtn": "Disconnect",
     "statusLabel": "Status",
     "pollLabel": "Auto-sync interval",
     "pollValue": "Every {seconds}s",
@@ -24,7 +25,7 @@
     "nextPollIn": "Next sync in {seconds}s",
     "cooldownHint": "Please wait before retesting (rate limit applies)",
     "localHint": "Reuses connections registered on this machine only. No credentials are collected here.",
-    "notConfiguredGuide": "Use Open / import project on the home page to select a configured Workbench project.",
+    "notConfiguredGuide": "Connections use the local Bitvise configuration. Projects and local history are available offline.",
     "status": {
       "disconnected": "Disconnected",
       "connected": "Connected",
@@ -36,7 +37,11 @@
     "connection_not_configured": "No workbench connection is configured on this machine.",
     "not_found": "Job record was not found.",
     "rate_limited": "Too many requests. Please wait for the retry interval.",
-    "request_failed": "Desktop backend is unreachable or returned an unexpected response."
+    "request_failed": "Desktop backend is unreachable or returned an unexpected response.",
+    "history_unavailable": "Active queue is connected, but older accounting history could not be refreshed; cached history may be shown.",
+    "disconnect_unconfirmed": "Polling is paused. The local service did not confirm disconnection. You can retry.",
+    "forbidden": "The local desktop service rejected this request.",
+    "bad_request": "Invalid request parameters."
   },
   "kpi": {
     "totalLabel": "Visible Jobs",
@@ -52,8 +57,8 @@
   },
   "filters": {
     "assocAll": "All jobs",
-    "assocLinked": "Linked project",
-    "assocUnlinked": "Unlinked",
+    "assocProject": "Current project",
+    "noProjectJobs": "No jobs on this connection have been verified for this project.",
     "stateAll": "All",
     "stateQueued": "Queued",
     "stateRunning": "Running",
@@ -70,7 +75,7 @@
     "serviceUnavailableTitle": "Local Desktop Backend Unavailable",
     "serviceUnavailableDesc": "Could not load local connections from the desktop backend ({error}). Launch this UI via hpc_desktop.py in normal desktop use.",
     "notConfiguredTitle": "No Local Connections Configured",
-    "notConfiguredDesc": "Import an existing Workbench project to reuse its local connection.",
+    "notConfiguredDesc": "Project records remain available offline. Configure a local Bitvise connection to query Slurm.",
     "firstFailureTitle": "Initial Connection Failed",
     "firstFailureDesc": "No cached queue snapshot is available yet ({error}). Verify the local connection and retest.",
     "staleBanner": "Connection lost or sync failed ({error}): showing cached read-only snapshot from {time}. Live queue state may have changed.",
@@ -153,8 +158,68 @@
     "logNotice": {
       "unverified": "This job is not linked to a verified local project or file scope. Remote log access is withheld for read-only safety.",
       "not_found": "No log file was found in the verified working directory for this job.",
-      "unavailable": "Log could not be retrieved right now. Retry with Refresh detail once connected.",
+      "unavailable": "The cluster is connected, but the diagnostic log for this job could not be retrieved right now. Retry with Refresh detail.",
       "emptyOk": "Log retrieved successfully (file is currently empty)."
+    },
+    "diagnosis": {
+      "catCalcFailed": "Calculation failed",
+      "catLogUnavailable": "Log unavailable",
+      "catConnFailed": "Connection failed",
+      "candidateBadge": "Candidate {candidate}",
+      "candidateLabel": "Candidate",
+      "connFailedTitle": "Connection failed — live diagnostic log unavailable",
+      "connFailedDesc": "Could not reach the cluster or local desktop service ({error}). This indicates a connectivity failure, not a calculation failure or missing log.",
+      "connFailedStaleDesc": "Cluster connection is currently disrupted, so remote diagnostic logs cannot be fetched. This does not mean the calculation failed or the log is missing; click Refresh detail once reconnected.",
+      "connFailedCachedHint": "Last synced program status: {status}",
+      "logUnavailableTitle": {
+        "unavailable": "Diagnostic log unavailable",
+        "not_found": "Diagnostic log file not found",
+        "unverified": "Diagnostic log unverified (withheld)"
+      },
+      "logUnavailableDesc": {
+        "unavailable": "Cluster connection is active, but this job's diagnostic log could not be read right now. This does not confirm a calculation failure; retry with Refresh detail.",
+        "not_found": "Cluster connection is active, but no matching diagnostic log was found in the verified working directory (it may not exist yet or was removed).",
+        "unverified": "This job is not linked to a registered project or did not pass read-only directory/input verification. Remote log access is withheld."
+      },
+      "logUnavailableFailedExitCaution": "Slurm recorded a non-normal scheduler state ({state}), but without diagnostic log evidence the calculation failure cause cannot be inferred from the exit code alone.",
+      "reasons": {
+        "optimization_steps_exceeded": "Optimization steps exceeded",
+        "scf_not_converged": "SCF did not converge",
+        "gaussian_error": "Gaussian abnormal termination",
+        "unknown": "Calculation failed ({code})",
+        "programFailedGeneric": "Program abnormal termination"
+      },
+      "reasonDesc": {
+        "optimization_steps_exceeded": "Geometry optimization reached the maximum step limit before all convergence criteria were satisfied. Inspect the force and displacement metrics below.",
+        "scf_not_converged": "Self-consistent field (SCF) iterations failed to converge and the calculation terminated early.",
+        "gaussian_error": "Diagnostic evidence detected abnormal Gaussian termination (not classified as step limit or SCF failure). Expand raw evidence below to inspect.",
+        "unknown": "Backend reported failure reason code {code}. Expand raw diagnostic evidence below for details.",
+        "programFailedGeneric": "Abnormal program termination was detected. Inspect calculation outputs even if Slurm reported exit code 0:0."
+      },
+      "optProgressTitle": "Optimization steps",
+      "optStepOfMax": "Step {step} / {max}",
+      "optMaxOnly": "Limit reached ({max} steps)",
+      "optStepOnly": "Step {step}",
+      "convergenceTitle": "Convergence criteria",
+      "convergenceSummary": "{passed} / {total} passed",
+      "convColMetric": "Criterion",
+      "convColValue": "Value",
+      "convColThreshold": "Threshold",
+      "convColStatus": "Status",
+      "convPass": "Pass",
+      "convFail": "Fail",
+      "convUnknown": "Unknown",
+      "convMetrics": {
+        "maximum_force": "Maximum Force",
+        "rms_force": "RMS Force",
+        "maximum_displacement": "Maximum Displacement",
+        "rms_displacement": "RMS Displacement"
+      },
+      "rawEvidenceTitle": "Raw diagnostic evidence (collapsed)",
+      "rawEvidenceToggle": "Expand / collapse",
+      "rawEvidenceLines": "{count} lines",
+      "rawEvidenceEmpty": "Empty",
+      "rawEvidenceScopeNote": "Displays backend-filtered diagnostic lines only (no coordinates, command lines, or local paths)."
     },
     "metaConnection": "Connection",
     "metaUpdated": "Snapshot source"

@@ -589,6 +589,30 @@ html, body {
   color: var(--danger);
 }
 
+.pill-danger-solid {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #FFFFFF;
+}
+
+.pill-warn-solid {
+  background: #D97706;
+  border-color: #D97706;
+  color: #FFFFFF;
+}
+
+.pill-muted-solid {
+  background: #475569;
+  border-color: #475569;
+  color: #FFFFFF;
+}
+
+.pill-candidate {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: #1D4ED8;
+}
+
 /* Right Main Workspace */
 .main-panel {
   min-width: 0;
@@ -901,10 +925,315 @@ html, body {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  min-height: 160px;
-  max-height: 400px;
+  min-height: 120px;
+  max-height: 360px;
   overflow-y: auto;
   border: 1px solid #1E293B;
+}
+
+/* Prominent Job Diagnosis Callouts */
+.diagnosis-callout {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diagnosis-callout.calc-failed {
+  background: #FFF7F7;
+  border-color: var(--danger-border);
+  border-left-color: var(--danger);
+}
+
+.diagnosis-callout.conn-failed {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  border-left-color: #D97706;
+}
+
+.diagnosis-callout.log-unavailable {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+  border-left-color: var(--muted);
+}
+
+.diagnosis-callout.opt-neutral {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  border-left-color: var(--accent);
+}
+
+.diagnosis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diagnosis-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.diagnosis-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-strong);
+  line-height: 1.3;
+}
+
+.diagnosis-callout.calc-failed .diagnosis-title {
+  color: var(--danger);
+}
+
+.diagnosis-callout.conn-failed .diagnosis-title {
+  color: #92400E;
+}
+
+.diagnosis-meta-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.diagnosis-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.diagnosis-caution {
+  margin: 0;
+  font-size: 12px;
+  color: #92400E;
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+}
+
+.diagnosis-cached-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* Optimization Progress & Convergence Metrics */
+.opt-diagnosis-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.diagnosis-callout.calc-failed .opt-diagnosis-panel {
+  border-color: #FAD4D4;
+}
+
+.opt-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.opt-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.opt-section-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.opt-step-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.opt-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--neutral-bg);
+  overflow: hidden;
+}
+
+.opt-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.opt-progress-fill.danger {
+  background: var(--danger);
+}
+
+.convergence-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.convergence-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.convergence-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.convergence-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.convergence-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+  white-space: nowrap;
+}
+
+.convergence-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: middle;
+}
+
+.convergence-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.convergence-table th.conv-num,
+.convergence-table td.conv-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.convergence-table th.conv-status,
+.convergence-table td.conv-status {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.convergence-table tr.conv-row-fail td {
+  background: #FFF5F5;
+}
+
+.convergence-table tr.conv-row-fail td.conv-metric-name {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Collapsible Raw Diagnostic Evidence */
+.raw-evidence-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+
+.raw-evidence-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  user-select: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.raw-evidence-summary::-webkit-details-marker {
+  display: none;
+}
+
+.raw-evidence-summary:hover {
+  background: var(--neutral-bg);
+}
+
+.raw-evidence-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.raw-evidence-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.raw-evidence-details[open] .raw-evidence-chevron {
+  transform: rotate(90deg);
+}
+
+.raw-evidence-toggle-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.raw-evidence-body {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.raw-evidence-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.raw-evidence-note {
+  font-size: 11.5px;
+  color: var(--muted);
 }
 
 .inline-list-empty {

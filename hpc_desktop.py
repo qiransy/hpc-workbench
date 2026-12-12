@@ -1,4 +1,4 @@
-"""Windows desktop entry point. Edge app mode hosts a per-window loopback service."""
+"""Windows desktop entry point with a native window and per-window loopback service."""
 import argparse
 import hashlib
 import json
@@ -7,13 +7,16 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import sys
+from types import SimpleNamespace
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from hpc_core import WorkbenchError
-from hpc_desktop_queue import QueueView
+from hpc_desktop_queue import JOB, QueueView, read_registered_history
+from hpc_slurm import BitviseSlurm, remote_path
 from hpc_trial_readonly import ReadOnlyTrialService
 
 HERE = Path(__file__).resolve().parent
@@ -97,12 +100,18 @@ def handler(view, port, token, directory, registry=None):
         def do_POST(self):
             try:
                 name, query = self.route()
-                if self.headers.get("Origin") != f"http://{host}" or name not in {"api/connect", "api/projects/pick"} or query:
+                if (self.headers.get("Origin") != f"http://{host}"
+                        or name not in {"api/connect", "api/disconnect", "api/projects/pick"} or query):
                     raise PermissionError
                 size = int(self.headers.get("Content-Length", "0"))
                 if self.headers.get_content_type() != "application/json" or not 0 < size <= 512:
                     raise ValueError
                 payload = json.loads(self.rfile.read(size))
+                if name == "api/disconnect":
+                    if payload != {}:
+                        raise ValueError
+                    self.send_json(200, view.disconnect())
+                    return
                 if name == "api/projects/pick":
                     if registry is None or payload != {}:
                         raise ValueError
@@ -119,22 +128,9 @@ def handler(view, port, token, directory, registry=None):
     return Handler
 
 
-def projects(paths):
-    entries, groups = {}, {}
-    for path in paths:
-        try:
-            service = ReadOnlyTrialService(path)
-            transport = service.transport
-            identity = (transport.sexec.resolve(), transport.profile.resolve())
-            label = service._text(service.work.config.get("project_name")) or "Slurm"
-            key = hashlib.sha256(str(identity).encode()).hexdigest()[:12]
-            group = groups.setdefault(key, [])
-            if not group:
-                entries[key] = (label, service, group)
-            group.append((label, service))
-        except (OSError, ValueError, KeyError, TypeError, WorkbenchError):
-            continue
-    return entries
+def connection_id(transport):
+    identity = (transport.sexec.resolve(), transport.profile.resolve())
+    return hashlib.sha256(str(identity).encode()).hexdigest()[:12]
 
 
 def pick_directory():
@@ -158,6 +154,8 @@ class ProjectRegistry:
 
     def __init__(self, config, legacy, additional=()):
         self.config = config
+        self.local_connections = self._load(config.with_name("connections.json"))
+        self.local_receipts = []
         self.lock = threading.RLock()
         self.picker_lock = threading.Lock()
         saved = self._load(config)
@@ -235,11 +233,77 @@ class ProjectRegistry:
             _, label, reader = self.entries[key]
         rows = [] if reader is None else reader.project()["runs"]
         fields = ("run_id", "software", "slurm_job_id", "workflow_code", "slurm_state_code", "calc_status")
-        return dict(source="local", project_id=key, label=label,
-                    runs=[{**{field: row[field] for field in fields}, "job_id": row["slurm_job_id"]} for row in rows])
+        runs = [{**{field: row[field] for field in fields}, "job_id": row["slurm_job_id"]} for row in rows]
+        ledger_ids = {row["job_id"] for row in runs}
+        known = set()
+        for receipt in self.receipts():
+            identity = (receipt["connection_id"], receipt["id"], receipt["workdir"])
+            if receipt["project"]["id"] == key and receipt["id"] not in ledger_ids and identity not in known:
+                runs.append(dict(run_id=receipt["project"]["run_id"], software=receipt["software"],
+                                 job_id=receipt["id"], slurm_state_code=receipt["saved_state"]))
+                known.add(identity)
+        return dict(source="local", project_id=key, label=label, runs=runs)
+
+    def receipts(self):
+        with self.lock:
+            paths = {path: (key, label) for key, (path, label, _) in self.entries.items()}
+            # A writer may be replacing the index. Keep the last complete read on parse errors.
+            try:
+                index = json.loads(self.config.with_name("receipts.json").read_text(encoding="utf-8-sig"))
+                if isinstance(index, dict) and isinstance(index.get("jobs"), list):
+                    self.local_receipts = index["jobs"]
+            except FileNotFoundError:
+                self.local_receipts = []
+            except (OSError, ValueError):
+                pass
+            rows = self.local_receipts
+        result = {}
+        for row in rows:
+            try:
+                key, label = paths[self._resolve(row["project"])]
+                job = row["job_id"]
+                if (not isinstance(row["connection_id"], str) or not JOB.fullmatch(job)
+                        or row["software"] not in {"crest", "gaussian", "orca"}):
+                    continue
+                state = row.get("slurm_state", "UNKNOWN")
+                if state not in {"COMPLETED", "FAILED", "CANCELLED", "TIMEOUT", "OUT_OF_MEMORY"}:
+                    state = "UNKNOWN"
+                workdir = remote_path(row["workdir"])
+                result[key, row["connection_id"], job, workdir] = dict(
+                    connection_id=row["connection_id"], id=job, workdir=workdir,
+                    project=dict(id=key, label=label, run_id=job), software=row["software"], saved_state=state)
+            except (KeyError, TypeError, ValueError, OSError):
+                continue
+        return list(result.values())
 
     def connection_services(self):
-        return projects([path for path, _, reader in self.entries.values() if reader])
+        raw = self.local_connections.get("connections", [])
+        services = {}
+        for row in raw if isinstance(raw, list) else ():
+            try:
+                transport = BitviseSlurm(row["sexec"], row["sftpc"], row["profile"])
+                if (not all(path.is_absolute() for path in (transport.sexec, transport.sftpc, transport.profile))
+                        or transport.sexec.name.lower() != "sexec.exe"
+                        or transport.sftpc.name.lower() != "sftpc.exe" or transport.profile.suffix.lower() != ".tlp"):
+                    continue
+                label = row.get("label", "Slurm")
+                if not isinstance(label, str) or not label.strip():
+                    label = "Slurm"
+                services[connection_id(transport)] = (label[:60], SimpleNamespace(transport=transport), [])
+            except (KeyError, TypeError, ValueError, OSError):
+                continue
+        for key, (path, label, reader) in self.entries.items():
+            if not reader:
+                continue
+            try:
+                config = reader.work.config
+                identity = connection_id(BitviseSlurm(config["sexec"], config["sftpc"], config["bitvise_profile"]))
+                if identity in services:
+                    service = ReadOnlyTrialService(path, transport=services[identity][1].transport)
+                    services[identity][2].append((label, service, key))
+            except (AttributeError, KeyError, TypeError, ValueError, OSError, WorkbenchError):
+                continue
+        return services
 
     def pick(self, view, picker):
         if not self.picker_lock.acquire(blocking=False):
@@ -258,10 +322,13 @@ class ProjectRegistry:
                         self.entries.pop(key)
                         self.paths.remove(path)
                         raise
-                    services = self.connection_services()
-                    with view.lock:
-                        view.services.update(services)
-                return dict(status=status, project_id=key)
+            if status == "added":
+                with view.lock:
+                    with self.lock:
+                        view.services.update(self.connection_services())
+                    for snapshot in view.snapshots.values():
+                        snapshot["next"] = 0
+            return dict(status=status, project_id=key)
         except OSError:
             return dict(status="unavailable")
         finally:
@@ -276,7 +343,8 @@ def main():
     args = parser.parse_args()
     cfg = Path(os.environ["LOCALAPPDATA"]) / "HPCWorkbench" / "desktop.json"
     registry = ProjectRegistry(cfg, cfg.with_name("prefs.json"), args.project)
-    view = QueueView(registry.connection_services())
+    view = QueueView(registry.connection_services(), receipts=registry.receipts, auto_connect=False,
+                     history_reader=read_registered_history)
     if args.configure:
         registry.pick(view, pick_directory)
     directory = HERE / "desktop_ui"
@@ -291,20 +359,14 @@ def main():
             print(url, flush=True)
             server.serve_forever()
             return
-        edge = next((Path(os.environ[key]) / "Microsoft/Edge/Application/msedge.exe"
-                     for key in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")
-                     if key in os.environ and (Path(os.environ[key]) /
-                        "Microsoft/Edge/Application/msedge.exe").is_file()), None)
-        if not edge:
-            raise FileNotFoundError("Microsoft Edge")
+        host = HERE / "native" / "HpcWorkbenchWindow.exe"
+        if not host.is_file() and not getattr(sys, "frozen", False):
+            host = HERE / "build" / "hpc-desktop" / "native" / host.name
         with tempfile.TemporaryDirectory(prefix="hpc-desktop-", ignore_cleanup_errors=True) as profile:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                subprocess.run([str(edge), f"--app={url}", f"--user-data-dir={profile}", "--no-first-run",
-                                "--no-default-browser-check", "--disable-background-mode", "--disable-sync",
-                                "--disable-features=msImplicitSignin,msEdgeSync", "--guest", "--window-size=1200,800"],
-                               check=True)
+                subprocess.run([str(host), url, profile], check=True)
             finally:
                 server.shutdown()
 
@@ -316,5 +378,5 @@ if __name__ == "__main__":
         if os.environ.get("OS") != "Windows_NT":
             raise
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, f"无法启动超算工作台。请确认 Microsoft Edge 和桌面资源可用。\n{type(error).__name__}",
+        ctypes.windll.user32.MessageBoxW(None, f"无法启动超算工作台。请确认 WebView2 Runtime 和桌面资源可用。\n{type(error).__name__}",
                                         "HPC Workbench", 0x10)
