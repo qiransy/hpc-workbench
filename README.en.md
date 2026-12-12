@@ -18,9 +18,9 @@ Windows x64 native desktop app | Read-only release v0.2.0
 > **Verified environment**: Windows x64, CPython `3.12.10`, PyInstaller `6.22.3`, Microsoft Edge WebView2 Runtime (native desktop host window wrapping a per-window token-scoped loopback service)
 
 <p align="center">
-  <img src="assets/desktop-overview.png" width="900" alt="HPC Workbench desktop overview using synthetic demo data">
+  <img src="assets/desktop-overview-en.png" width="900" alt="HPC Workbench desktop overview in English using synthetic demo data">
   <br>
-  <sub>Desktop overview using synthetic demo data (default Simplified Chinese UI; switchable to English via <code>中 / EN</code>)</sub>
+  <sub>Desktop overview in English using synthetic demo data (switch languages via the top-right <code>中文 / EN</code> button)</sub>
 </p>
 
 ---
