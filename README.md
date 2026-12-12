@@ -17,6 +17,12 @@ Windows x64 原生桌面端｜只读版本 v0.2.0
 > **当前版本**：`v0.2.0`
 > **已验收环境**：Windows x64、CPython `3.12.10`、PyInstaller `6.22.3`、Microsoft Edge WebView2 Runtime（独立原生 WebView2 桌面窗体承载每窗口随机令牌回环服务）
 
+<p align="center">
+  <img src="assets/desktop-overview.png" width="900" alt="HPC Workbench 桌面主界面预览（合成示例数据）">
+  <br>
+  <sub>桌面端主界面预览（使用合成示例数据；支持通过右上角 <code>中 / EN</code> 切换界面语言）</sub>
+</p>
+
 ---
 
 ## 快速开始
