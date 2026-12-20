@@ -37,6 +37,55 @@ class Fixture:
 
 
 class DesktopTests(unittest.TestCase):
+    def test_project_submission_preflight_and_lost_receipt_do_not_resubmit(self):
+        from hpc_trial_integration import TrialService
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            demo = TrialService(root)
+            registry = ProjectRegistry(root / "desktop.json", root / "prefs.json", [demo.work.root],
+                                       simulation=(demo.work.root, demo.transport))
+            view = QueueView(registry.connection_services(), reader=lambda _: ({}, {}), auto_connect=False)
+            key = registry.list()["projects"][0]["id"]
+            chosen = demo.work.get(demo.demo_cases["CREST"]["fail"])
+            data = dict(run_id=chosen["run_id"], revision=chosen["current_rev"], hash=chosen["review_hash"])
+            def confirmation():
+                review = registry.approval(key, view, "review", data)
+                return dict(data, connection_id=review["connection"]["id"],
+                            connection_epoch=review["connection_epoch"])
+            first = confirmation()
+            self.assertEqual(registry.approval(key, view, "approve", first)["error_key"],
+                             "approval_connection_required")
+            view.connect("simulation")
+            self.assertEqual(registry.approval(key, view, "approve", first)["error_key"],
+                             "approval_connection_changed")
+            confirmed = confirmation()
+            self.assertEqual(registry.approval(key, view, "approve", dict(confirmed, connection_id="other"))["error_key"],
+                             "approval_connection_changed")
+            submit = demo.transport.submit
+            check = demo.transport.test_connection
+            before = len(demo.transport.jobs)
+            def offline():
+                raise RemoteError("offline")
+            demo.transport.test_connection = offline
+            self.assertEqual(registry.approval(key, view, "approve", confirmed)["status"], "offline")
+            self.assertEqual(demo.work.get(chosen["run_id"])["attempts"], chosen["attempts"])
+
+            def lost(where, token, seal):
+                submit(where, token, seal)
+                raise RemoteError("receipt lost")
+            demo.transport.test_connection = check
+            demo.transport.submit = lost
+            result = registry.approval(key, view, "approve", confirmed)
+            self.assertEqual(result["workflow_code"], "SUBMIT_UNKNOWN")
+            view.disconnect()
+            view.connect("simulation")
+            self.assertTrue(registry.approval(key, view, "approve", confirmed)["existing"])
+            result = registry.approval(key, view, "reconcile", {"run_id": data["run_id"]})
+            self.assertEqual(result["workflow_code"], "QUEUED")
+            self.assertEqual(len(demo.transport.jobs), before + 1)
+            self.assertTrue(any(run["job_id"] == result["job_id"] for run in registry.records(key)["runs"]))
+
     def test_array_manifest_and_task_input_must_match_before_log_read(self):
         import shlex
         import subprocess

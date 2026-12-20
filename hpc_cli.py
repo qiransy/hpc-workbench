@@ -7,6 +7,7 @@ from pathlib import Path
 
 from hpc_core import SCRIPT, Workbench, WorkbenchError
 from hpc_slurm import RemoteError, relpath
+from hpc_trial_policy import DesktopSubmissionWorkbench, PolicyReviewRequired
 
 
 def emit(value):
@@ -38,6 +39,8 @@ def make_parser():
     draft.add_argument("--parent")
     draft.add_argument("--question", action="append", default=[])
     draft.add_argument("--note", default="")
+    draft.add_argument("--batch-id", help="项目内显式声明的构象批次编号")
+    draft.add_argument("--purpose", help="本批实际计算目的，与软件名称无关")
     draft.add_argument("--actor", choices=("codex", "gemini", "agent"), default="agent")
     draft.add_argument("--steps", type=Path, help="列出实际流程步骤的 JSON 文件")
     draft.add_argument("--origin-provider", choices=("codex", "antigravity"))
@@ -144,10 +147,11 @@ def execute(a):
     if a.command == "init":
         path = Workbench.init(a.project, a.remote_root, a.name, a.sexec, a.sftpc, a.profile)
         return {"project_dir": str(path)}
-    work = Workbench(a.project)
+    work = DesktopSubmissionWorkbench(a.project) if a.command == "submit-auto" else Workbench(a.project)
     if a.command == "draft":
         return compact(work.create_draft(inputs(a), a.stage, a.note, a.actor, a.parent, a.question, mappings(a.task),
-                                        **flow_options(a), revises_event=a.revises_event))
+                                        **flow_options(a), revises_event=a.revises_event,
+                                        batch_id=a.batch_id, purpose=a.purpose))
     if a.command == "import-remote":
         return compact(work.import_remote(a.remote_dir, a.stage, a.script, a.note, a.actor, a.parent, a.question, mappings(a.task)))
     if a.command == "adopt":
@@ -192,6 +196,10 @@ def main():
     args = make_parser().parse_args()
     try:
         result = execute(args)
+    except PolicyReviewRequired as exc:
+        emit(dict(ok=False, status="manual_review", error=str(exc),
+                  changed_files=exc.changed_files, changes=(exc.evidence or {}).get("rows", [])))
+        return 1
     except (OSError, ValueError, RemoteError) as exc:
         emit(dict(ok=False, error=str(exc)))
         return 1

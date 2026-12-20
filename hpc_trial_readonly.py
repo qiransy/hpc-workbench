@@ -128,16 +128,19 @@ class ReadOnlyTrialService:
                                        for event in run["events"]]
         return result
 
-    def project(self):
-        records = []
+    def iter_runs(self):
+        """Read each validated local record once, without collecting logs or taking write locks."""
         if confined(self.work.runs, self.work.root) and self.work.runs.is_dir():
             for folder in self.work.runs.iterdir():
                 if not re.fullmatch(r"[0-9]{3,8}_[a-z]{1,16}", folder.name):
                     continue
                 try:
-                    records.append(self._record(self._read_run(folder.name)))
+                    yield self._read_run(folder.name)
                 except FileNotFoundError:
                     continue
+
+    def project(self):
+        records = [self._record(run) for run in self.iter_runs()]
         records.sort(key=lambda run: int(run["run_id"].split("_")[0]), reverse=True)
         steps = workflows(records)
         for workflow in steps:
@@ -195,13 +198,15 @@ class ReadOnlyTrialService:
                 rows.append(dict(task_id=identifier, state=row["state"], exit=exit_code if EXIT_CODE.fullmatch(exit_code) else ""))
         return self._observation("ok" if rows else "not_found", rows=rows)
 
-    def live_log(self, key, identifier):
+    def live_log(self, key, identifier, *, expected_job=None):
         if not TASK_ID.fullmatch(identifier):
             raise WorkbenchError("无效的子任务编号。")
         run = self._read_run(key)
         task = next((t for t in run["tasks"] if t["task_id"] == identifier), None)
         if task is None:
             raise FileNotFoundError
+        if expected_job is not None and self._known_job(run) != expected_job:
+            return self._observation("unverified")
         status, known, jobs = self._query(run)
         if not known:
             return self._observation(status)

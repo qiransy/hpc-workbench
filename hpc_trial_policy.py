@@ -1,4 +1,4 @@
-"""Multiple scoped authorization rules for the isolated browser simulator."""
+"""Project-scoped automatic submission rules shared by desktop and Agent CLI."""
 
 import difflib
 import math
@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 
 from hpc_core import SCRIPT, Workbench, WorkbenchError, directives, grant_bounds, je, locked, manifest, now, sha, write, xyz_coordinates
 from hpc_science_edit import scientific_preview
+from hpc_batch import eligible
 
 
 SCIENCE_KINDS = {
@@ -35,15 +36,16 @@ def within(value, scope):
 
 
 class PolicyReviewRequired(WorkbenchError):
-    def __init__(self, reason, evidence=None):
+    def __init__(self, reason, evidence=None, changed_files=()):
         super().__init__(reason)
         self.evidence = evidence
+        self.changed_files = changed_files
 
 
-class DemoPolicyWorkbench(Workbench):
-    def template_options(self):
+class ProjectPolicyWorkbench(Workbench):
+    def template_options(self, runs=None):
         options = []
-        for run in self._runs():
+        for run in self._runs() if runs is None else runs:
             if not self.can_void_draft(run) or run.get("visibility", "visible") != "visible" or run["questions"]:
                 continue
             files = self._files(run, run["current_rev"])
@@ -76,6 +78,12 @@ class DemoPolicyWorkbench(Workbench):
         run = self._load(source["template_run_id"])
         rule = self._compile_auto_rule({**source, "stages": [run["stage"]]})
         baseline = self._files(run, rule["revision"])
+        if "coordinate_group" in source:
+            group = eligible(run, baseline)["group_id"]
+            if group != source["coordinate_group"] or source.get("scientific_fields") or rule["coordinate_paths"]:
+                raise WorkbenchError("本批只允许变更坐标。")
+            rule.update(coordinate_group=group, batch_id=run["batch"]["id"], purpose=run["batch"]["purpose"],
+                        target_hash=sha(je(self.config)))
         declared = source.get("scientific_fields", {})
         if type(declared) is not dict or len(declared) > 16:
             raise WorkbenchError("科学参数授权格式无效。")
@@ -125,6 +133,7 @@ class DemoPolicyWorkbench(Workbench):
                     raise WorkbenchError("请指定有效的批次次数和有效期。")
                 compiled = [self._build_rule(rule) for rule in rules]
                 policy = dict(status="enabled", policy_id="A" + uuid.uuid4().hex[:12], pause_epoch=0,
+                              events=policy.get("events", []),
                               max_submissions=count, rules=compiled,
                               expires_at=(datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat())
             else:
@@ -138,7 +147,12 @@ class DemoPolicyWorkbench(Workbench):
                 rule["status"] = allowed[rule["status"]][action]
                 rule["epoch"] += 1
             policy.pop("remaining_submissions", None)
-            policy["events"] = [*policy.get("events", []), dict(at=now(), action=action, rule_id=data.get("rule_id"))]
+            event = dict(at=now(), action=action, policy_id=policy["policy_id"], rule_id=data.get("rule_id"))
+            if action == "enable":
+                event.update(expires_at=policy["expires_at"], max_submissions=policy["max_submissions"],
+                             rules=[{key: value for key, value in rule.items() if key != "template"}
+                                    for rule in policy["rules"]])
+            policy["events"] = [*policy.get("events", []), event]
             write(self.root / "auto_policy.json", je(policy))
             return self._policy_view(runs)
 
@@ -149,10 +163,17 @@ class DemoPolicyWorkbench(Workbench):
             return False
         return (run.get("visibility", "visible") == "visible" and run["current_rev"] == rule["revision"] and
                 run["review_hash"] == rule["hash"] and run["working_hash"] == rule["hash"] and
-                run["workflow_code"] != "REVISION_REQ")
+                run["workflow_code"] not in {"REVISION_REQ", "VOIDED", "SUPERSEDED"})
 
     def _compare_rule(self, rule, run, files):
         baseline = self._files(self._load(rule["template_run_id"]), rule["revision"])
+        if "coordinate_group" in rule:
+            if (rule["target_hash"] != sha(je(self.config)) or sha(je(manifest(baseline))) != rule["hash"]
+                    or eligible(run, files)["group_id"] != rule["coordinate_group"]):
+                raise WorkbenchError("批次、计算设置或目标已变化，请单独审批。")
+            # The identical script and all non-coordinate bytes were matched above.
+            self._check_policy_files(rule, run, baseline)
+            return
         shadow = dict(files)
         for path, fields in rule["scientific_fields"].items():
             if path not in files or files[path] == baseline[path]:
@@ -214,6 +235,8 @@ class DemoPolicyWorkbench(Workbench):
 
     def _select_auto_rule(self, policy, run, files):
         if "rules" not in policy:
+            if not self._rule_current(policy):
+                raise WorkbenchError("匹配模板的冻结版本已变化，请人工审批。")
             return super()._select_auto_rule(policy, run, files)
         matches, reasons = [], []
         candidates = [rule for rule in policy["rules"] if run["stage"] in rule["stages"]]
@@ -228,7 +251,12 @@ class DemoPolicyWorkbench(Workbench):
             raise WorkbenchError("同时符合多条模板规则，请人工审批。")
         if not matches:
             if len(candidates) == 1:
-                raise PolicyReviewRequired(reasons[0], self._manual_evidence(candidates[0], run, files))
+                rule = candidates[0]
+                frozen = rule["template"] if self._rule_current(rule) else {}
+                changes = sorted(path for path in frozen.keys() | files.keys()
+                                 if path not in frozen or path not in files or frozen[path] != sha(files[path]))
+                raise PolicyReviewRequired(reasons[0], self._manual_evidence(rule, run, files),
+                                           changes if frozen else [])
             raise WorkbenchError("没有唯一匹配的模板规则。" + "；".join(dict.fromkeys(reasons)))
         rule = matches[0]
         if rule["status"] != "enabled":
@@ -241,7 +269,16 @@ class DemoPolicyWorkbench(Workbench):
         if not super()._auto_policy_current(policy, policy_id, epoch, selected_rule):
             return False
         if selected_rule is None:
-            return True
+            return self._rule_current(policy)
         rule = next((row for row in policy["rules"] if row["rule_id"] == selected_rule["rule_id"]), None)
         return bool(rule and rule["status"] == "enabled" and rule["epoch"] == selected_rule["epoch"]
                     and self._rule_current(rule))
+
+
+class DesktopSubmissionWorkbench(ProjectPolicyWorkbench):
+    def _submission_preflight(self):
+        self.transport.test_connection()
+
+
+# Existing browser simulation imports this name.
+DemoPolicyWorkbench = ProjectPolicyWorkbench

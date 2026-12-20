@@ -46,6 +46,7 @@ class SimulatedSlurm:
         self.states = {}
         self.outputs = {}
         self.logs = {}
+        self._log_names = {}
 
     def stage(self, where, files, directives):
         return hashlib.sha256(files[SCRIPT]).hexdigest()
@@ -63,11 +64,49 @@ class SimulatedSlurm:
     def status(self, ids):
         return {job_id: self.states[job_id] for job_id in ids if job_id in self.states}
 
+    def known_status(self, job_id):
+        if not isinstance(job_id, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", job_id):
+            raise ValueError("作业号无效。")
+        paths = [path for path, (jid, _) in self.jobs.copy().items() if jid == job_id]
+        if len(paths) != 1 or job_id not in self.states:
+            return {}
+        return {job_id: dict(self.states[job_id], workdir=paths[0])}
+
     def test_connection(self):
         return "Offline Slurm simulator"
 
     def tail(self, where, choices, count):
-        return choices[0], self.logs[where]
+        # Demo setup records one synthetic log per job via Workbench.fetch_log_tail.
+        # Pin its ledger-selected name here, never from a later desktop query.
+        text = self.logs[where]
+        key = (where, self.jobs[where][0])
+        name = self._log_names.setdefault(key, relpath(choices[0]))
+        if name not in choices:
+            raise FileNotFoundError(name)
+        return name, text
+
+    def log_tails(self, where, requests, count, *, project_root=None):
+        from hpc_slurm import remote_path
+
+        where = remote_path(where)
+        if project_root is not None and not where.startswith(remote_path(project_root) + "/"):
+            raise ValueError("日志目录超出课题范围。")
+        if not 1 <= count <= 2000:
+            raise ValueError("日志行数无效。")
+        job = self.jobs.get(where)
+        if not job or job[0] not in self.states:
+            return {}
+        # The built-in simulator submits only single-task jobs (task 0).
+        name = self._log_names.get((where, job[0]))
+        text = self.logs.get(where)
+        choices = requests.get("0", ())
+        if not name or not isinstance(choices, (list, tuple)) or name not in choices or not text:
+            return {}
+        data = text.encode("utf-8")
+        lines = data[-65536:].splitlines(keepends=True)
+        if len(data) > 65536 and len(lines) > 1:
+            lines = lines[1:]
+        return {"0": (name, b"".join(lines[-count:]).decode("utf-8", "replace"))}
 
     def inventory(self, where, **kwargs):
         return {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
@@ -250,6 +289,27 @@ class TrialService:
                          "fail": gaussian_fail["run_id"]},
             "ORCA": {"template": orca_template["run_id"], "pass": orca_pass["run_id"], "fail": orca_fail["run_id"]},
         }
+
+    def seed_desktop_batches(self):
+        """Separate from browser fixtures. No real transport, no job submissions."""
+        if not isinstance(self.transport, SimulatedSlurm):
+            raise WorkbenchError("仅可为隔离模拟添加示例。")
+        for index, value in enumerate((b"0.95", b"0.96", b"0.97"), 1):
+            xyz = XYZ.replace(b"0.96", value)
+            gjf = GAUSSIAN.replace(b" Opt", b" SP").replace(b"H 0 0 1", b"H 0 0 " + value)
+            inp = b"! PBE0 def2-SVP Opt\n* xyz 0 1\n" + xyz.split(b"\n", 2)[2] + b"*\n"
+            crest = CREST_SCRIPT
+            if index == 3:
+                gjf = gjf.replace(b"6-31G(d)", b"def2TZVP")
+                inp = inp.replace(b"PBE0", b"B3LYP")
+                crest = crest.replace(b"--ewin 6.0", b"--ewin 10.0")
+            for stage, purpose, files in [
+                ("Gaussian", "单点能计算", {SCRIPT: SCRIPT_TEXT, "inputs/job.gjf": gjf}),
+                ("ORCA", "几何结构优化", {SCRIPT: SCRIPT_TEXT, "inputs/job.inp": inp}),
+                ("CREST", "构象搜索", {SCRIPT: crest, "inputs/cluster_seed.xyz": xyz}),
+            ]:
+                self.work.create_draft(files, stage, f"{purpose} · {index:02}", actor="agent",
+                                       batch_id="demo-" + stage, purpose=purpose)
 
     def decorate(self, record):
         code, visibility = record["workflow_code"], record["visibility"]

@@ -143,7 +143,7 @@ GAUSSIAN_GJF_TPL = (
     "%mem=25GB\n"
     "%nprocshared=12\n"
     "#p opt=(maxcycle=300) freq RB3LYP/def2TZVP EmpiricalDispersion=GD3BJ output=pickett\n\n"
-    "Morpholine cluster conformer\n\n"
+    "sample cluster conformer\n\n"
     "0 1\n"
     "O      1.380000     0.002000    -0.233000\n"
     "N     -1.455000    -0.002000     0.203000\n"
@@ -450,9 +450,9 @@ class MockWorkbenchService:
             self._context = {
                 "schema_version": 2,
                 "locale": "zh-CN",
-                "project_name": "MOR_H2O_Demo",
-                "project_dir": "<offline-mock>/MOR_H2O_Demo",
-                "remote_root": "/mock/cluster/MOR_H2O_Demo",
+                "project_name": "sample_pair_Demo",
+                "project_dir": "<offline-mock>/sample_pair_Demo",
+                "remote_root": "/mock/cluster/sample_pair_Demo",
                 "bitvise_profile": "<offline-mock>",
                 "is_offline": True,
                 "last_synced_at": _ts_offset(110),
@@ -488,9 +488,9 @@ class MockWorkbenchService:
     def _seed_demo_data(self):
         # 001_crest: Completed CREST monomer
         f001 = {
-            SCRIPT: _make_script("mor_crest", cpus=12, mem="16G", wall="06:00:00", body="crest inputs/morpholine.xyz --gfn2 --ewin 6.0"),
+            SCRIPT: _make_script("sample_crest", cpus=12, mem="16G", wall="06:00:00", body="crest inputs/sample.xyz --gfn2 --ewin 6.0"),
             "inputs/crest_run.cfg": CREST_CFG_TPL,
-            "inputs/morpholine.xyz": XYZ_MONOMER,
+            "inputs/sample.xyz": XYZ_MONOMER,
         }
         self._register_run(
             {
@@ -502,8 +502,8 @@ class MockWorkbenchService:
                 "source": "codex",
                 "grant": "human_gui",
                 "parent_run": "",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/001_crest-a101",
-                "submitted_dir": "/mock/cluster/MOR_H2O_Demo/001_crest-a101",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/001_crest-a101",
+                "submitted_dir": "/mock/cluster/sample_pair_Demo/001_crest-a101",
                 "workflow_code": "ARCHIVED",
                 "slurm_state_code": "COMPLETED",
                 "slurm_summary": "1/1 COMPLETED (0:0)",
@@ -527,7 +527,7 @@ class MockWorkbenchService:
                     {
                         "task_id": "0",
                         "label": "#00",
-                        "input_rel": "inputs/morpholine.xyz",
+                        "input_rel": "inputs/sample.xyz",
                         "output_rel": "crest.log",
                         "sha": _sha(XYZ_MONOMER)[:8],
                         "scheduler": "COMPLETED (0:0)",
@@ -552,7 +552,7 @@ class MockWorkbenchService:
 
         # 002_gaussian: Completed Monomer Gaussian
         f002 = {
-            SCRIPT: _make_script("mor_monomer_g16", cpus=12, mem="32G", wall="12:00:00", array="0-3", body="g16 < inputs/cluster_000.gjf > cluster_000.log"),
+            SCRIPT: _make_script("sample_monomer_g16", cpus=12, mem="32G", wall="12:00:00", array="0-3", body="g16 < inputs/cluster_000.gjf > cluster_000.log"),
             "inputs/cluster_000.gjf": GAUSSIAN_GJF_TPL,
         }
         self._register_run(
@@ -565,8 +565,8 @@ class MockWorkbenchService:
                 "source": "gemini",
                 "grant": "human_gui",
                 "parent_run": "001_crest",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/002_gaussian-b202",
-                "submitted_dir": "/mock/cluster/MOR_H2O_Demo/002_gaussian-b202",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/002_gaussian-b202",
+                "submitted_dir": "/mock/cluster/sample_pair_Demo/002_gaussian-b202",
                 "workflow_code": "ARCHIVED",
                 "slurm_state_code": "COMPLETED",
                 "slurm_summary": "4/4 COMPLETED (0:0)",
@@ -616,9 +616,9 @@ class MockWorkbenchService:
 
         # 003_crest: Active running Cluster CREST (only supports separate scancel!)
         f003 = {
-            SCRIPT: _make_script("mor_h2o_crest", cpus=12, mem="24G", wall="12:00:00", body="crest inputs/mor_h2o.xyz --nci --gfn2"),
+            SCRIPT: _make_script("sample_pair_crest", cpus=12, mem="24G", wall="12:00:00", body="crest inputs/sample_pair.xyz --nci --gfn2"),
             "inputs/crest_run.cfg": CREST_CFG_TPL,
-            "inputs/mor_h2o.xyz": XYZ_CLUSTER,
+            "inputs/sample_pair.xyz": XYZ_CLUSTER,
         }
         self._register_run(
             {
@@ -626,12 +626,12 @@ class MockWorkbenchService:
                 "stage": "CREST",
                 "software": "CREST",
                 "visibility": "visible",
-                "note": "MOR-H2O 1:1 复合物 CREST -nci 构象采样（运行中）",
+                "note": "sample_pair 1:1 复合物 CREST -nci 构象采样（运行中）",
                 "source": "codex",
                 "grant": "auto_policy",
                 "parent_run": "002_gaussian",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/003_crest-c309",
-                "submitted_dir": "/mock/cluster/MOR_H2O_Demo/003_crest-c309",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/003_crest-c309",
+                "submitted_dir": "/mock/cluster/sample_pair_Demo/003_crest-c309",
                 "workflow_code": "RUNNING",
                 "slurm_state_code": "RUNNING",
                 "slurm_summary": "0/1 RUNNING",
@@ -654,7 +654,7 @@ class MockWorkbenchService:
                     {
                         "task_id": "0",
                         "label": "#00",
-                        "input_rel": "inputs/mor_h2o.xyz",
+                        "input_rel": "inputs/sample_pair.xyz",
                         "output_rel": "crest_nci.log",
                         "sha": _sha(XYZ_CLUSTER)[:8],
                         "scheduler": "RUNNING",
@@ -674,7 +674,7 @@ class MockWorkbenchService:
 
         # 004_gaussian: Gaussian draft (Gaussian-specific quick edit: functional, basis, dispersion, job_type, output=pickett)
         f004 = {
-            SCRIPT: _make_script("mor_h2o_g16", cpus=12, mem="32G", wall="24:00:00", array="0-3", body="g16 < inputs/cluster_000.gjf > cluster_000.log"),
+            SCRIPT: _make_script("sample_pair_g16", cpus=12, mem="32G", wall="24:00:00", array="0-3", body="g16 < inputs/cluster_000.gjf > cluster_000.log"),
             "inputs/cluster_000.gjf": GAUSSIAN_GJF_TPL,
         }
         self._register_run(
@@ -683,11 +683,11 @@ class MockWorkbenchService:
                 "stage": "Gaussian",
                 "software": "Gaussian",
                 "visibility": "visible",
-                "note": "MOR-H2O 低能团簇草稿（Gaussian 快编：泛函/基组/色散/JobType/Pickett）",
+                "note": "sample_pair 低能团簇草稿（Gaussian 快编：泛函/基组/色散/JobType/Pickett）",
                 "source": "codex",
                 "grant": "pending_approval",
                 "parent_run": "002_gaussian",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/004_gaussian",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/004_gaussian",
                 "workflow_code": "PENDING_REVIEW",
                 "slurm_state_code": "NOT_SUBMITTED",
                 "slurm_summary": "未提交 (4 构象阵列)",
@@ -730,7 +730,7 @@ class MockWorkbenchService:
 
         # 005_crest: CREST draft (CREST-specific quick edit + auto_policy template with pure XYZ)
         f005 = {
-            SCRIPT: _make_script("mor_h2o_crest_tpl", cpus=12, mem="32G", wall="24:00:00", body="crest inputs/cluster_seed.xyz --config inputs/crest_run.cfg"),
+            SCRIPT: _make_script("sample_pair_crest_tpl", cpus=12, mem="32G", wall="24:00:00", body="crest inputs/cluster_seed.xyz --config inputs/crest_run.cfg"),
             "inputs/crest_run.cfg": CREST_CFG_TPL,
             "inputs/cluster_seed.xyz": XYZ_CLUSTER,
         }
@@ -740,11 +740,11 @@ class MockWorkbenchService:
                 "stage": "CREST",
                 "software": "CREST",
                 "visibility": "visible",
-                "note": "MOR-H2O 团簇 CREST 采样模板草稿（CREST 快编：gfn2/ewin/nci/speed + 纯坐标白名单）",
+                "note": "sample_pair 团簇 CREST 采样模板草稿（CREST 快编：gfn2/ewin/nci/speed + 纯坐标白名单）",
                 "source": "gemini",
                 "grant": "auto_policy_template",
                 "parent_run": "002_gaussian",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/005_crest",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/005_crest",
                 "workflow_code": "PENDING_REVIEW",
                 "slurm_state_code": "NOT_SUBMITTED",
                 "slurm_summary": "未提交",
@@ -786,7 +786,7 @@ class MockWorkbenchService:
 
         # 006_orca: ORCA draft (ORCA-specific quick edit: method, basis, relativity, scf_conv, quadrupole)
         f006 = {
-            SCRIPT: _make_script("mor_h2o_orca", cpus=16, mem="48G", wall="24:00:00", body="orca inputs/cluster_nqcc.inp > cluster_nqcc.out"),
+            SCRIPT: _make_script("sample_pair_orca", cpus=16, mem="48G", wall="24:00:00", body="orca inputs/cluster_nqcc.inp > cluster_nqcc.out"),
             "inputs/cluster_nqcc.inp": ORCA_INP_TPL,
         }
         self._register_run(
@@ -795,11 +795,11 @@ class MockWorkbenchService:
                 "stage": "ORCA",
                 "software": "ORCA",
                 "visibility": "visible",
-                "note": "MOR-H2O ORCA 方法/基组/DKH2/TightSCF/Quadrupole 快编草稿",
+                "note": "sample_pair ORCA 方法/基组/DKH2/TightSCF/Quadrupole 快编草稿",
                 "source": "codex",
                 "grant": "pending_approval",
                 "parent_run": "002_gaussian",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/006_orca",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/006_orca",
                 "workflow_code": "PENDING_REVIEW",
                 "slurm_state_code": "NOT_SUBMITTED",
                 "slurm_summary": "未提交",
@@ -841,7 +841,7 @@ class MockWorkbenchService:
 
         # 007_nqcc: NQCC ORCA PARTIAL_FAIL (Slurm #01 FAILED + Calculation failed + NO receipt yet!)
         f007 = {
-            SCRIPT: _make_script("mor_nqcc_orca", cpus=16, mem="64G", wall="08:00:00", array="0-1", body="orca inputs/cluster_nqcc.inp > nqcc.out"),
+            SCRIPT: _make_script("sample_nqcc_orca", cpus=16, mem="64G", wall="08:00:00", array="0-1", body="orca inputs/cluster_nqcc.inp > nqcc.out"),
             "inputs/cluster_nqcc.inp": ORCA_INP_TPL,
         }
         self._register_run(
@@ -854,8 +854,8 @@ class MockWorkbenchService:
                 "source": "codex",
                 "grant": "human_gui",
                 "parent_run": "002_gaussian",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/007_nqcc-d411",
-                "submitted_dir": "/mock/cluster/MOR_H2O_Demo/007_nqcc-d411",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/007_nqcc-d411",
+                "submitted_dir": "/mock/cluster/sample_pair_Demo/007_nqcc-d411",
                 "workflow_code": "PARTIAL_FAIL",
                 "slurm_state_code": "PARTIAL_FAIL",
                 "slurm_summary": "2/2 结束 · #00 COMPLETED · #01 FAILED (1:0)",
@@ -925,7 +925,7 @@ class MockWorkbenchService:
 
         # 008_orca: Unrecognized custom %compound syntax -> Quick Edit MUST fallback to full_edit!
         f008 = {
-            SCRIPT: _make_script("mor_orca_cmp", cpus=16, mem="48G", wall="12:00:00", body="orca inputs/custom_compound.inp > cmp.out"),
+            SCRIPT: _make_script("sample_orca_cmp", cpus=16, mem="48G", wall="12:00:00", body="orca inputs/custom_compound.inp > cmp.out"),
             "inputs/custom_compound.inp": ORCA_COMPOUND_INP,
         }
         self._register_run(
@@ -938,7 +938,7 @@ class MockWorkbenchService:
                 "source": "codex",
                 "grant": "pending_approval",
                 "parent_run": "",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/008_orca",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/008_orca",
                 "workflow_code": "PENDING_REVIEW",
                 "slurm_state_code": "NOT_SUBMITTED",
                 "slurm_summary": "未提交",
@@ -980,9 +980,9 @@ class MockWorkbenchService:
 
         # 009_crest: Trashed draft -> restore generates rev_002
         f009 = {
-            SCRIPT: _make_script("mor_crest_trash", cpus=12, mem="16G", wall="04:00:00", body="crest inputs/morpholine.xyz --quick"),
+            SCRIPT: _make_script("sample_crest_trash", cpus=12, mem="16G", wall="04:00:00", body="crest inputs/sample.xyz --quick"),
             "inputs/crest_run.cfg": CREST_CFG_TPL,
-            "inputs/morpholine.xyz": XYZ_MONOMER,
+            "inputs/sample.xyz": XYZ_MONOMER,
         }
         self._register_run(
             {
@@ -995,7 +995,7 @@ class MockWorkbenchService:
                 "source": "codex",
                 "grant": "voided_draft",
                 "parent_run": "",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/009_crest",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/009_crest",
                 "workflow_code": "VOIDED",
                 "slurm_state_code": "NOT_SUBMITTED",
                 "slurm_summary": "未提交",
@@ -1017,7 +1017,7 @@ class MockWorkbenchService:
                     {
                         "task_id": "0",
                         "label": "#00",
-                        "input_rel": "inputs/morpholine.xyz",
+                        "input_rel": "inputs/sample.xyz",
                         "output_rel": "crest.log",
                         "sha": _sha(XYZ_MONOMER)[:8],
                         "scheduler": "NOT_SUBMITTED",
@@ -1037,7 +1037,7 @@ class MockWorkbenchService:
 
         # 010_gaussian: Slurm COMPLETED (0:0) YET Calc FAILED (1 imaginary frequency -42.8 cm^-1)!!
         f010 = {
-            SCRIPT: _make_script("mor_saddle_chk", cpus=12, mem="32G", wall="12:00:00", body="g16 < inputs/cluster_000.gjf > ts_check.log"),
+            SCRIPT: _make_script("sample_saddle_chk", cpus=12, mem="32G", wall="12:00:00", body="g16 < inputs/cluster_000.gjf > ts_check.log"),
             "inputs/cluster_000.gjf": GAUSSIAN_GJF_TPL,
         }
         self._register_run(
@@ -1046,12 +1046,12 @@ class MockWorkbenchService:
                 "stage": "Gaussian",
                 "software": "Gaussian",
                 "visibility": "visible",
-                "note": "MOR-H2O 构象 #05 优化+频率（Slurm 0:0 但计算检出虚频失败）",
+                "note": "sample_pair 构象 #05 优化+频率（Slurm 0:0 但计算检出虚频失败）",
                 "source": "gemini",
                 "grant": "human_gui",
                 "parent_run": "002_gaussian",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/010_gaussian-f109",
-                "submitted_dir": "/mock/cluster/MOR_H2O_Demo/010_gaussian-f109",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/010_gaussian-f109",
+                "submitted_dir": "/mock/cluster/sample_pair_Demo/010_gaussian-f109",
                 "workflow_code": "PARTIAL_FAIL",
                 "slurm_state_code": "COMPLETED",
                 "slurm_summary": "1/1 COMPLETED (0:0)",
@@ -1106,7 +1106,7 @@ class MockWorkbenchService:
 
         # 011_gaussian: NEEDS_INPUT draft (testing return_for_revision WITHOUT claiming receipt delivered!)
         f011 = {
-            SCRIPT: _make_script("mor_need_input", cpus=12, mem="32G", wall="12:00:00", body="g16 < inputs/cluster_000.gjf > need_input.log"),
+            SCRIPT: _make_script("sample_need_input", cpus=12, mem="32G", wall="12:00:00", body="g16 < inputs/cluster_000.gjf > need_input.log"),
             "inputs/cluster_000.gjf": GAUSSIAN_GJF_TPL,
         }
         self._register_run(
@@ -1115,11 +1115,11 @@ class MockWorkbenchService:
                 "stage": "Gaussian",
                 "software": "Gaussian",
                 "visibility": "visible",
-                "note": "MOR-H2O 水合二聚体 N-H…O vs O-H…N 异构体确认（待我决定）",
+                "note": "sample_pair 水合二聚体 N-H…O vs O-H…N 异构体确认（待我决定）",
                 "source": "gemini",
                 "grant": "needs_input",
                 "parent_run": "002_gaussian",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/011_gaussian",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/011_gaussian",
                 "workflow_code": "NEEDS_INPUT",
                 "slurm_state_code": "NOT_SUBMITTED",
                 "slurm_summary": "未提交",
@@ -1161,7 +1161,7 @@ class MockWorkbenchService:
 
         # 012_gaussian: Archived terminal record
         f012 = {
-            SCRIPT: _make_script("mor_arch_pilot", cpus=12, mem="24G", wall="02:00:00", body="g16 < inputs/cluster_000.gjf > pilot.log"),
+            SCRIPT: _make_script("sample_arch_pilot", cpus=12, mem="24G", wall="02:00:00", body="g16 < inputs/cluster_000.gjf > pilot.log"),
             "inputs/cluster_000.gjf": GAUSSIAN_GJF_TPL,
         }
         self._register_run(
@@ -1174,8 +1174,8 @@ class MockWorkbenchService:
                 "source": "gemini",
                 "grant": "human_gui",
                 "parent_run": "001_crest",
-                "remote_dir": "/mock/cluster/MOR_H2O_Demo/012_gaussian-e509",
-                "submitted_dir": "/mock/cluster/MOR_H2O_Demo/012_gaussian-e509",
+                "remote_dir": "/mock/cluster/sample_pair_Demo/012_gaussian-e509",
+                "submitted_dir": "/mock/cluster/sample_pair_Demo/012_gaussian-e509",
                 "workflow_code": "ARCHIVED",
                 "slurm_state_code": "COMPLETED",
                 "slurm_summary": "1/1 COMPLETED (0:0)",
@@ -1290,12 +1290,12 @@ class MockWorkbenchService:
         specs = [
             {
                 "workflow_id": "wf_mor_4step",
-                "title": "MOR-H2O 单体 → 团簇 → 独立 NQCC（4 步声明流）",
+                "title": "sample_pair 单体 → 团簇 → 独立 NQCC（4 步声明流）",
                 "description": "展示多软件混编、待审批阻塞与计算失败留滞本步的声明式流程",
                 "steps": [
-                    ("step_1", 1, "单体构象全局搜索", "CREST", "001_crest", "morpholine.xyz (初始三维构型)"),
+                    ("step_1", 1, "单体构象全局搜索", "CREST", "001_crest", "sample.xyz (初始三维构型)"),
                     ("step_2", 2, "单体几何优化与谐振频率 + Pickett", "Gaussian", "002_gaussian", "来自 001_crest 快照 (4 构象)"),
-                    ("step_3", 3, "MOR-H2O 低能团簇几何优化", "Gaussian", "004_gaussian", "来自 002_gaussian 已核验平衡结构"),
+                    ("step_3", 3, "sample_pair 低能团簇几何优化", "Gaussian", "004_gaussian", "来自 002_gaussian 已核验平衡结构"),
                     ("step_4", 4, "独立 14N NQCC 全电子核四极矩计算", "ORCA", "007_nqcc", "来自 002_gaussian 几何 + DKH2-TZVP"),
                 ],
             },
@@ -1304,7 +1304,7 @@ class MockWorkbenchService:
                 "title": "复合物构象采样与单点精算（2 步声明流）",
                 "description": "仅包含 2 步且直接由 CREST → ORCA 组成，验证 UI 不写死步骤数、顺序与软件",
                 "steps": [
-                    ("s1", 1, "团簇非共价构象采样 (-nci)", "CREST", "003_crest", "mor_h2o.xyz (初始复合物)"),
+                    ("s1", 1, "团簇非共价构象采样 (-nci)", "CREST", "003_crest", "sample_pair.xyz (初始复合物)"),
                     ("s2", 2, "高精度 DLPNO-CCSD(T) 与四极矩单点", "ORCA", "006_orca", "来自前序团簇代表构象"),
                 ],
             },

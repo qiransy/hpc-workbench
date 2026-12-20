@@ -379,7 +379,7 @@ class Workbench:
             return ctx, [self._view(r, False) for r in records]
 
     def _create(self, files, stage, note, actor, parent=None, questions=(), mapping=None, handoff=None,
-                flow=None, agent_session=None, revises_event=None):
+                flow=None, agent_session=None, revises_event=None, batch=None):
         if stage not in {*STAGE_PROGRAM, "Other"}:
             raise WorkbenchError("阶段应为 CREST、Gaussian、ORCA、NQCC 或 Other。")
         previous = self._load(parent) if parent else None
@@ -415,6 +415,8 @@ class Workbench:
                    revisions=[dict(rev_id="rev_001", label="rev_001", created_at=now(), manifest_sha256=snap)])
         if handoff:
             run["handoff"] = handoff
+        if batch:
+            run["batch"] = batch
         if flow:
             run["flow"] = {"flow_id": run_id, **flow}
         if agent_session:
@@ -443,8 +445,14 @@ class Workbench:
         return dict(session)
 
     def create_draft(self, files, stage, note="", actor="human", parent=None, questions=(), mapping=None, *,
-                     steps=None, agent_session=None, revises_event=None):
+                     steps=None, agent_session=None, revises_event=None, batch_id=None, purpose=None):
         flow = None
+        batch = None
+        if batch_id is not None or purpose is not None:
+            if (not isinstance(batch_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", batch_id)
+                    or not isinstance(purpose, str) or not purpose.isprintable() or not 1 <= len(purpose.strip()) <= 80):
+                raise WorkbenchError("请同时声明批次编号和计算目的。")
+            batch = dict(id=batch_id, purpose=purpose.strip())
         if steps is not None:
             if revises_event:
                 raise WorkbenchError("修订草稿由原任务继承流程。")
@@ -453,7 +461,7 @@ class Workbench:
         session = self._agent_session(actor, agent_session)
         with locked(self.lock):
             return self._view(self._create(files, stage, note, actor, parent, questions, mapping,
-                                           flow=flow, agent_session=session, revises_event=revises_event), True)
+                                           flow=flow, agent_session=session, revises_event=revises_event, batch=batch), True)
 
     @staticmethod
     def _editable(run):
@@ -678,17 +686,23 @@ class Workbench:
                 results.append(dict(run_id=run_id, error=str(exc)))
         return results
 
-    def return_for_revision(self, run_id, human_reply):
+    def return_for_revision(self, run_id, human_reply, *, expected=None):
         if not human_reply.strip():
             raise WorkbenchError("请填写给 Agent 的批示。")
         with locked(self.lock):
             run = self._load(run_id)
             self._editable(run)
+            if expected is not None and (expected != (run["current_rev"], run["review_hash"])
+                                         or run.get("visibility", "visible") != "visible"
+                                         or run["working_hash"] != run["review_hash"]):
+                raise WorkbenchError("退回的草稿版本已变化，请刷新后重试。")
             notice, fresh = self._notice(run, "revision_requested", human_reply.strip())
             if not fresh and run["workflow_code"] == "REVISION_REQ" and run["human_reply"] == human_reply:
                 return self._view(run, True)
             run.update(human_reply=human_reply, workflow_code="REVISION_REQ")
-            self._event(run, "human", "退回 Agent", human_reply, notification_id=notice["event_id"])
+            run["manual_review_required"] = True
+            self._event(run, "human", "退回 Agent", human_reply, notification_id=notice["event_id"],
+                        decision="returned", revision=run["current_rev"], manifest_sha256=run["review_hash"])
             return self._view(run, True)
 
     def _notice(self, run, kind, reason, logs=()):
@@ -850,7 +864,7 @@ class Workbench:
                 if action == "pause":
                     policy["pause_epoch"] += 1
             policy.pop("remaining_submissions", None)
-            policy["events"] = [*policy.get("events", []), dict(at=now(), action=action)]
+            policy["events"] = [*policy.get("events", []), dict(at=now(), action=action, policy_id=policy["policy_id"])]
             write(self.root / "auto_policy.json", je(policy))
             return self._policy_view(self._runs())
 
@@ -928,8 +942,11 @@ class Workbench:
     def submit_auto(self, run_id, revision, expected_hash, actor="agent"):
         return self.approve_and_submit(run_id, revision, expected_hash, actor=actor, automatic=True)
 
+    def _submission_preflight(self):
+        pass
+
     def approve_and_submit(self, run_id, expected_rev, expected_hash, human_reply="", *,
-                           grant_id=None, actor="human", accept_current=False, automatic=False):
+                           grant_id=None, actor="human", accept_current=False, automatic=False, batch_check=None):
         with locked(self._dir(run_id) / ".submit.lock", wait=0):
             with locked(self.lock):
                 run = self._load(run_id)
@@ -943,6 +960,7 @@ class Workbench:
                 if sha(je(manifest(files))) != expected_hash:
                     raise WorkbenchError("批准的快照校验失败。")
                 options(files[SCRIPT])
+                approval_group = batch_check(run, files) if batch_check else None
                 policy_id = None
                 pause_epoch = None
                 selected_rule = None
@@ -969,6 +987,7 @@ class Workbench:
                     raise WorkbenchError("请选择已授权批次，或由研究者确认采用当前版本。")
                 if run["questions"] and human_reply.strip():
                     raise WorkbenchError("请先把批示落实到输入，再审阅新版本。")
+                self._submission_preflight()
                 token = uuid.uuid4().hex
                 where = remote_path(f"{run['remote_dir']}-{token[:10]}")
                 if not where.startswith(self.remote_root + "/"):
@@ -977,6 +996,9 @@ class Workbench:
                                revision=expected_rev, started_at=now(), phase="staging")
                 if selected_rule:
                     attempt["policy_rule_id"] = selected_rule["rule_id"]
+                if approval_group:
+                    attempt["approval_group"] = approval_group
+                attempt["decision"] = "batch" if approval_group else "auto" if policy_id or grant_id else "manual"
                 run["attempts"].append(attempt)
                 source = f"自动授权 {policy_id}" if policy_id else f"批次授权 {grant_id}" if grant_id else "人工确认"
                 run.update(workflow_code="SUBMITTING", submit_token=token, submitted_rev=expected_rev, submitted_dir=where,

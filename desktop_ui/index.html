@@ -21,20 +21,97 @@
           </svg>
         </div>
         <span class="brand-title" data-i18n="app.title">HPC Workbench</span>
-        <span class="readonly-badge" data-i18n="app.subtitle"></span>
-        <span class="status-pill disconnected" id="topbarStatusPill">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="topbarStatusText"></span>
-        </span>
+
+        <div class="project-switcher" id="projectSwitcher">
+          <span class="project-dot" id="projectDot" aria-hidden="true"></span>
+          <select id="projectSelect" class="project-select" aria-label="Project"></select>
+        </div>
+
+        <button type="button" class="btn btn-subtle btn-sm" id="projectImport" data-i18n-title="nav.importTooltip">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            <line x1="12" y1="11" x2="12" y2="17"></line>
+            <line x1="9" y1="14" x2="15" y2="14"></line>
+          </svg>
+          <span id="projectImportText" data-i18n="nav.importShort"></span>
+        </button>
+
+        <span class="sim-chip" id="simModeBadge" data-i18n="approval.simBadge" hidden></span>
       </div>
 
       <div class="topbar-right">
-        <div class="sync-pill">
-          <span data-i18n="app.syncLabel"></span>
-          <strong class="mono" id="topbarSyncTime"></strong>
+        <div class="connection-anchor" id="connectionAnchor">
+          <button type="button" class="status-pill disconnected status-pill-btn" id="topbarStatusPill" aria-expanded="false" aria-controls="connectionPopover" data-i18n-title="nav.connectionTooltip">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="topbarStatusText"></span>
+            <svg class="caret-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div class="connection-popover" id="connectionPopover" hidden>
+            <div class="popover-head">
+              <div class="popover-title-group">
+                <strong class="popover-title" data-i18n="connection.panelTitle"></strong>
+                <span class="status-pill disconnected" id="panelStatusPill">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="panelStatusText"></span>
+                </span>
+              </div>
+              <span class="mono popover-sync" id="topbarSyncTime"></span>
+            </div>
+
+            <label class="field-stack">
+              <span class="field-label" data-i18n="connection.selectLabel"></span>
+              <select id="connectionSelect" class="select-input"></select>
+            </label>
+
+            <div class="popover-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="connectBtn"></button>
+              <button type="button" class="btn btn-sm" id="disconnectBtn" data-i18n="connection.disconnectBtn" hidden></button>
+            </div>
+
+            <div class="popover-meta">
+              <span id="pollIntervalText"></span>
+              <span class="mono" id="pollCountdownText"></span>
+            </div>
+
+            <p class="popover-hint" id="connectionHintText"></p>
+            <div class="notice-banner danger" id="connectionErrorBanner" hidden></div>
+          </div>
         </div>
-        <button type="button" class="btn btn-sm" id="topbarRefreshBtn" data-i18n="app.refreshBtn" disabled></button>
-        <button type="button" class="lang-toggle" id="langToggleBtn" aria-label="Language switch">中 / EN</button>
+
+        <button type="button" class="btn btn-tool" id="approvalCenterBtn" data-i18n-title="nav.approvalCenterTooltip">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span data-i18n="nav.approvalCenter"></span>
+          <span class="badge-count" id="approvalBadge" hidden>0</span>
+        </button>
+
+        <button type="button" class="btn btn-tool" id="topbarRefreshBtn" data-i18n-title="app.refreshTooltip">
+          <svg class="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span data-i18n="app.refreshBtn"></span>
+        </button>
+
+        <a class="btn btn-icon" id="githubRepoBtn" href="https://github.com/qiransy/hpc-workbench" target="_blank" rel="noopener noreferrer" data-i18n-title="app.githubTooltip" aria-label="GitHub">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path>
+          </svg>
+        </a>
+
+        <button type="button" class="btn btn-tool btn-lang" id="langToggleBtn" aria-label="Language switch">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span id="langToggleText">中</span>
+        </button>
       </div>
     </header>
 
@@ -43,7 +120,7 @@
         <div class="sidebar-top">
           <div class="sidebar-heading">
             <span class="sidebar-title" data-i18n="filters.listHeading"></span>
-            <span class="pill pill-neutral mono" id="sidebarCountBadge">0 / 0</span>
+            <span class="sidebar-count mono" id="sidebarCountBadge">0 / 0</span>
           </div>
 
           <div class="segmented-tabs" role="tablist">
@@ -71,64 +148,26 @@
         <div class="sidebar-list" id="jobList"></div>
 
         <div class="sidebar-footer">
-          <span class="dot-blue" aria-hidden="true"></span>
-          <span data-i18n="app.footerNote"></span>
+          <span class="dot-blue" id="sidebarFooterDot" aria-hidden="true"></span>
+          <span id="sidebarFooterText" data-i18n="app.footerNote"></span>
         </div>
       </aside>
 
       <main class="main-panel" id="mainPanel">
-        <section class="card projects-card" id="projectsPanel">
-          <div class="card-header">
-            <h2 class="card-title" data-i18n="projects.title"></h2>
-            <button type="button" class="btn btn-sm btn-primary" id="projectImport" data-i18n="projects.open"></button>
-          </div>
-          <label class="field-inline">
-            <span class="field-label" data-i18n="projects.select"></span>
-            <select id="projectSelect" class="select-input"></select>
-          </label>
-          <p id="projectFeedback" class="project-feedback" role="status"></p>
-          <div id="projectRecords"></div>
-        </section>
-
-        <section class="card connection-card" id="connectionPanel">
-          <div class="card-header" style="margin-bottom:0;">
-            <div class="card-title-group">
-              <h2 class="card-title" data-i18n="connection.panelTitle"></h2>
-              <span class="status-pill disconnected" id="panelStatusPill">
-                <span class="status-dot" aria-hidden="true"></span>
-                <span id="panelStatusText"></span>
-              </span>
-            </div>
-            <div class="connection-meta">
-              <span id="pollIntervalText"></span>
-              <span class="mono" id="pollCountdownText"></span>
-            </div>
-          </div>
-
-          <div class="connection-row">
-            <div class="connection-controls">
-              <label class="field-inline">
-                <span class="field-label" data-i18n="connection.selectLabel"></span>
-                <select id="connectionSelect" class="select-input"></select>
-              </label>
-              <button type="button" class="btn btn-primary" id="connectBtn"></button>
-              <button type="button" class="btn" id="disconnectBtn" data-i18n="connection.disconnectBtn" hidden></button>
-            </div>
-          </div>
-
-          <div class="notice-banner neutral" id="connectionLocalHint" style="padding:7px 11px;font-size:12px;">
-            <span id="connectionHintText"></span>
-          </div>
-          <div class="notice-banner danger" id="connectionErrorBanner" hidden></div>
-        </section>
-
+        <div class="notice-banner info" id="projectFeedbackBanner" role="status" hidden></div>
         <div class="notice-banner warn" id="staleBanner" hidden></div>
 
-        <section class="kpi-grid" id="kpiGrid" hidden></section>
+        <div id="workspaceView">
+          <section id="overviewHost"></section>
+          <section id="detailHost" hidden></section>
+        </div>
 
-        <section id="workspaceContent"></section>
+        <section id="approvalCenterView" hidden></section>
       </main>
     </div>
   </div>
+
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+  <div id="modalRoot"></div>
 </body>
 </html>

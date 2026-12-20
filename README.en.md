@@ -4,95 +4,155 @@
 
 # HPC Workbench
 
-**Slurm job monitoring · Local project history · Failure diagnostics & convergence view**
+**A Native Windows Slurm Desktop Workbench for AI-Agent-Assisted Research**
 
-Windows x64 native desktop app | Read-only release v0.2.0
+Windows x64 Native Desktop App · Public Beta `v0.3.0-beta.1`
 
-[简体中文](README.md) · English · [**Download Windows x64 EXE**](https://github.com/qiransy/hpc-workbench/releases/download/v0.2.0/HPCWorkbench.exe) · [Release notes](https://github.com/qiransy/hpc-workbench/releases/tag/v0.2.0)
+[简体中文](README.md) · English · [**Download Windows x64 Beta EXE**](https://github.com/qiransy/hpc-workbench/releases/download/v0.3.0-beta.1/HPCWorkbench.exe) · [Release Notes](RELEASE_NOTES.md) · [GitHub Releases](https://github.com/qiransy/hpc-workbench/releases/tag/v0.3.0-beta.1)
 
 </div>
 
-**HPC Workbench** is a **general-purpose Slurm desktop read-only monitor, local project history viewer, and scoped failure-diagnostics tool** for Windows x64. It is discipline- and solver-agnostic—suitable for scientific and engineering workloads running on Slurm—allowing users to browse local project ledgers offline, reuse existing local Bitvise connections to inspect project-scoped or account-wide queues and accounting history, disconnect cleanly on demand, and inspect scheduler exit codes, program termination states, and scoped diagnostic logs (with built-in structured parsing for Gaussian array failure reasons, optimization progress, and four convergence criteria).
+> **Public Beta Notice (`v0.3.0-beta.1`)**
+> This release has passed **87 offline automated regression tests**, native WebView2 fault-injection and simulated batch-approval verification, and live Slurm read-only monitoring plus historical failure-diagnostics testing. **Live cluster batch submission from the new desktop UI is still awaiting real-cluster user acceptance** before the `v0.3.0` general release. Do not treat this beta as fully production-verified for live batch submission yet; we recommend exploring the full approval and submission workflow in `--simulate` mode first.
 
-> **Current release**: `v0.2.0`
-> **Verified environment**: Windows x64, CPython `3.12.10`, PyInstaller `6.22.3`, Microsoft Edge WebView2 Runtime (native desktop host window wrapping a per-window token-scoped loopback service)
+**HPC Workbench** is a general-purpose **Slurm desktop workbench for Windows x64**, built around an explicit human-in-the-loop workflow for **AI-agent-assisted scientific computing**:
+
+```text
+AI Agent prepares inputs & batch drafts  ──▶  Researcher reviews diffs, approves, or scopes rules  ──▶  Workbench freezes, deduplicates, submits & tracks diagnostics
+```
+
+It is discipline-agnostic and does not hardcode fixed workflows or solver roles. **Each task declares its own calculation purpose**—with CREST, Gaussian, and ORCA as the initial set of structured input adapters (for example, Gaussian may run single-point energy or geometry optimization, ORCA may run geometry optimization or property/NQCC calculations, and CREST may run conformer searches, while any other Slurm workload is tracked in the same queue and ledger).
 
 <p align="center">
-  <img src="assets/desktop-overview-en.png" width="900" alt="HPC Workbench desktop overview in English using synthetic demo data">
+  <img src="assets/desktop-overview-en.png" width="920" alt="HPC Workbench English overview in isolated simulation mode">
   <br>
-  <sub>Desktop overview in English using synthetic demo data (switch languages via the top-right <code>中文 / EN</code> button)</sub>
+  <sub>English desktop overview (isolated simulation mode): live Slurm queue on the left; items needing attention, calculation workflows, and local progress on the right</sub>
 </p>
 
 ---
 
 ## Quick Start
 
-Download [`HPCWorkbench.exe`](https://github.com/qiransy/hpc-workbench/releases/download/v0.2.0/HPCWorkbench.exe) and double-click it to launch (Windows 10/11 systems typically include Microsoft Edge WebView2 Runtime).
+### Option 1: Run the Windows x64 Beta EXE
+
+Download [`HPCWorkbench.exe` from `v0.3.0-beta.1`](https://github.com/qiransy/hpc-workbench/releases/download/v0.3.0-beta.1/HPCWorkbench.exe) and launch it directly (Windows 10/11 systems typically include Microsoft Edge WebView2 Runtime).
+
+- **Direct Entry Without Blocking Setup**: Launch straight into the workspace even while disconnected—import local project folders, inspect local project ledgers and workflows, and review persistent approval history offline.
+- **Reuse Local Connections**: No username, password, or SSH key forms are presented. Existing local Bitvise profiles are reused, and cluster connectivity is verified when submitting or reconciling receipts.
+
+### Option 2: Run from Source or Try Simulation Mode
+
+Verified environment: Windows x64, Python `3.12.10`, Microsoft Edge WebView2 Runtime.
+
+Run `.\HPCWorkbench.exe --simulate` from the download folder. From a fresh source checkout, use `--simulate --no-open` below and open the printed loopback URL in your browser. For the native window, build the host first with 64-bit Python, PyInstaller 6.22.3, pefile and the .NET Framework 4.x C# compiler. Extract Microsoft.Web.WebView2 SDK 1.0.3856.49 and run `.\build_hpc_desktop.ps1 -WebView2Sdk "<SDK directory>"`.
 
 ```powershell
-# 1. Run desktop app from source (optionally pre-register one or more folders via --project)
+# 1. Isolated simulation mode (recommended first run: synthetic project & 3 demo batches, zero live cluster contact)
+# Run the downloaded EXE in isolated simulation mode
+.\HPCWorkbench.exe --simulate
+
+# Or run from the source directory
+python -B hpc_desktop.py --simulate
+
+# 2. Headless loopback mode without native window (prints local URL for browser inspection)
+python -B hpc_desktop.py --simulate --no-open
+
+# 3. Live desktop mode (optionally pre-register one or more project folders via --project)
 python -B hpc_desktop.py
 python -B hpc_desktop.py --project "<workbench-project-or-folder>"
 
-# 2. Standalone browser offline synthetic demo (isolated from the desktop monitor)
-python -B hpc_workbench_trial.py
-
-# 3. Run full regression suite (57 unit and integration tests)
-python -B -m unittest -q test_hpc_desktop test_hpc_workbench test_hpc_trial_readonly test_hpc_trial_policy
+# 4. Run full offline regression suite (87 unit and integration tests)
+python -B -m unittest discover -q
 ```
 
-- **UI Language**: Defaults to Simplified Chinese (`zh-CN`) and toggles to English via `中 / EN` in the top-right bar (`desktop_ui/locales/zh-CN.json` and `en.json` share 213 synchronized keys; project records, notes, and raw diagnostic lines retain their original text).
-- **Rebuilding the EXE (optional)**: On 64-bit Windows with Python, `PyInstaller 6.22.3`, .NET Framework 4.x (`csc.exe`), and `Microsoft.Web.WebView2` SDK `1.0.3856.49`, run `.\build_hpc_desktop.ps1 -WebView2Sdk "<sdk-dir>"`. The build compiles the native `HpcWorkbenchWindow.cs` host, embeds and byte-verifies the `assets/Flow-Route.ico` PE icon, and bundles only the 5 production UI files (excluding `preview.html` and `mock_api.js`).
+---
+
+## Key Capabilities
+
+### 1. Native Windows Desktop Experience & Bilingual UI
+
+- **Native WebView2 Host**: Defaults to `1180×800` logical resolution with Windows DPI scaling support, window size/position persistence, custom application icon, and zero Edge guest-mode chrome.
+- **Locked-Down Loopback Security**: Each window runs an isolated `127.0.0.1` loopback service scoped by a per-window random token, disabling DevTools, downloads, autofill, and arbitrary cross-origin navigation while exposing a fixed repository shortcut to GitHub.
+- **Full Simplified Chinese & English Parity**: 577 synchronized locale keys with instant top-bar switching (`中 / EN`); user-defined task names, notes, inputs, and raw diagnostic logs keep their original text.
+
+### 2. Project Management, Local History & Live Slurm Queue
+
+- **Compact Top Toolbar**: Combines project switching, native Windows folder import, an on-demand connection popover, a permanent Approval Center button with a live pending badge, refresh, GitHub link, and language switch.
+- **Clear Local vs. Live Separation**: The overview summarizes locally saved project progress, decisions, and recent results, while the left sidebar shows live Slurm queue items (`Current project` and `All jobs` scopes, search, and five state filters) once connected.
+- **Reliable Manual Disconnect**: Disconnecting immediately stops polling, clears the live queue, and advances `connection_epoch` so late in-flight responses never overwrite the UI while offline history remains browsable.
+
+### 3. Permanent Approval Center: Pending, History & Auto-Approval Rules
+
+Always accessible from the top bar—even with zero pending items or while disconnected:
+
+- **Pending**: Batch-approval-first layout, with single-item review and receipt reconciliation preserved for ungrouped drafts or open questions.
+- **Approval History**: Reads persistent per-run `history[]` records and `policy.events` lifecycle logs offline, clearly separating **approval decisions** (batch / manual / auto / returned) from **job receipts** (submitted / unconfirmed / not submitted) without fabricating approvals from ordinary job history.
+- **Auto-Approval Rules**: Prioritizes lightweight coordinate-only authorization while keeping advanced multi-template and scientific-field range configuration collapsed on demand.
+
+### 4. Consistent Batch Grouping, Common Settings & Variant Diff Review
+
+When an AI Agent prepares drafts via `python hpc_cli.py draft --project "<project>" --stage "<tool>" --script "<script>" --inputs "<input>" --batch-id <id> --purpose "<declared purpose>"`, the backend groups tasks by strict byte-level consistency:
+
+- **Shared Settings at a Glance**: Drafts that differ only in atomic coordinates are grouped together with software, declared purpose, Slurm resources, coordinate file path, atom count, and server-parsed settings. Expand members, check any subset, or select/clear all, then submit the reviewed selection in a single `batch_approve` call.
+- **Strict Variant Isolation**: Any change to non-coordinate settings, scripts, or resources splits the draft into a separate variant group that cannot be mixed into the same batch submission, highlighting server-verified `changes[]` (before → after).
+- **Single-Item Return for Revision**: Return any draft with a required reason (`return_for_revision`), locking the old revision against submission. The UI truthfully reports that the draft was returned and requires re-approval after revision—never claiming an external Agent received it.
+
+<p align="center">
+  <img src="assets/batch-approval.png" width="920" alt="Batch approval grouping and shared calculation settings (Chinese UI, simulation mode)">
+  <br>
+  <sub>Batch Approval (Chinese UI, simulation mode): identical-setting drafts grouped with shared parameters, resources, and member checkboxes</sub>
+</p>
+
+<p align="center">
+  <img src="assets/batch-variant-diff.png" width="920" alt="Variant group diff comparison (Chinese UI, simulation mode)">
+  <br>
+  <sub>Variant Diff Review (Chinese UI, simulation mode): drafts deviating from the batch majority are isolated with server-verified parameter diffs and left unchecked by default</sub>
+</p>
+
+### 5. Coordinate-Only Auto-Approval (Agent-Triggered, Workbench-Verified)
+
+- After reviewing a frozen batch group, researchers can optionally authorize **coordinate-only submissions** with a shared submission quota (`1–100`) and validity window (up to `168` hours), strictly bound to the project, target cluster, exact settings group, and element ordering.
+- **Explicit Trigger Boundary**: Auto-approval is triggered only when an Agent explicitly invokes `hpc_cli.py submit-auto` for a target revision. **Enabling a rule, refreshing, or background polling never auto-submits backlogged drafts.**
+- Rules can be **paused, resumed, or revoked** at any time; out-of-bounds parameter changes are routed back to manual review.
+
+<p align="center">
+  <img src="assets/auto-approval-rules.png" width="920" alt="Coordinate-only auto-approval rules (Chinese UI, simulation mode)">
+  <br>
+  <sub>Auto-Approval Rules (Chinese UI, simulation mode): explicit Agent-trigger notice, quota/expiration tracking, bound settings group, resource limits, and pause/revoke actions</sub>
+</p>
+
+### 6. Frozen Revisions, Deduplication & Interrupted-Receipt Reconciliation
+
+- **Frozen Manifests & Stale Guards**: Each batch review binds SHA-256 file manifests, a review token, and `connection_epoch`. Changing selection, order, draft revision/hash, project, or cluster connection immediately invalidates the open review and requires re-review.
+- **Action Mutual Exclusion**: Review, batch/single submission, coordinate-only authorization, draft return, and reconciliation share a unified lock to prevent concurrent duplicate requests.
+- **Five-State Receipts & Safe Recovery**: Results strictly distinguish `Submitted` (requires a Job ID), `Receipt unconfirmed`, `Confirmed not submitted`, `No receipt (outcome unknown)`, and `Not attempted`. On network drops or truncated/malformed HTTP responses, the UI holds the submit lock and queries local `receipt` per frozen item—**never auto-retrying a batch**. Reconciling an unconfirmed row updates the exact `(project, run_id, revision, hash)` row in place with the confirmed Job ID and removes the stale button.
+
+### 7. Calculation Workflows, Failure Reasons & Scoped Log Diagnostics
+
+- **Task-Declared Workflows**: Renders stages from structured backend data with input sources (`input` or `upstream`) and failure summaries—never inventing dependencies from task order or hardcoding software chains.
+- **Prominent Failure Diagnosis**: Highlights the failure category and reason at the top of the detail view (such as SCF non-convergence, optimization step limit exceeded, or abnormal program termination), plus optimization progress and convergence criteria when available.
+- **Strict Five-Category State Distinction**: Separates **Calculation failed**, **Scheduler failed**, **Connection failed**, **Log unavailable**, and **Result unconfirmed**, never inferring calculation causes from Slurm exit codes alone. Restricted diagnostic logs stay collapsed by default and render strictly as plain text.
+
+<p align="center">
+  <img src="assets/failure-diagnostics.png" width="920" alt="Calculation failure reason and scoped diagnostic log (Chinese UI, simulation mode)">
+  <br>
+  <sub>Failure Diagnostics (Chinese UI, simulation mode): prominent failure reason card with expandable plain-text scoped diagnostic logs and technical scheduler details</sub>
+</p>
 
 ---
 
-## Core Architecture & Capabilities
-
-### 1. Native WebView2 Window & Direct Launch
-
-- **Direct Entry Without Blocking Prompts**: Launching `HPCWorkbench.exe` or `hpc_desktop.py` opens directly into a native `1200×800` desktop window with the application title-bar icon and no Edge guest-profile banner.
-- **Locked-Down Host Security**: `HpcWorkbenchWindow.cs` disables DevTools, default context menus, password/autofill prompts, downloads, permission requests, and cross-origin navigation, allowing only the per-window token-scoped `127.0.0.1` loopback URL.
-- **One-Time Read-Only Legacy Inheritance**: Per-user desktop settings live under `%LOCALAPPDATA%\HPCWorkbench\desktop.json` (never bundled in release binaries). On first setup, if a legacy `prefs.json` points to a valid `project.json`, it is inherited once read-only without modifying `prefs.json`.
-
-### 2. Native Folder Import, Offline History & Project Scoping
-
-- **Native Windows Folder Picker**: Clicking **Open / import project** registers existing Workbench projects (`project.json`) or plain research folders (`0` local runs) without writing into the selected directory, persisting across restarts.
-- **Project-Scoped & Account-Wide Queue Views**: The left queue defaults to **Current project** so jobs verified for the selected project stay isolated from other projects on the same connection; switch to **All jobs** at any time for the full account view on the active connection.
-- **Extended Receipts & Offline History**: Supports merging local receipt records (`receipts.json`) and batched `sacct` lookups covering more than 40 registered job allocations. Local project ledgers remain browsable while disconnected and are clearly labeled as offline snapshots.
-- **Project Switching Independent of Connection**: Switching or importing local projects never resets or interrupts the active cluster connection.
-
-### 3. Local Connection Reuse, Manual Disconnect & Read-Only Polling
-
-- **Zero Credential Collection**: The formal desktop UI has no username, password, SSH key, or host entry forms. It reuses local Bitvise profiles from registered projects and local `connections.json`, exposing **connection selection**, **Test / Retest connection**, **Disconnect**, and status indicators.
-- **Manual Disconnect & Epoch Guard**: Clicking **Disconnect** immediately stops polling, clears the live sidebar queue, and advances `connection_epoch` so any in-flight responses are discarded while offline local project records remain accessible.
-- **Read-Only Sync & Stale Retention**: Queries only `squeue --me` and `sacct` (minimum 30s backoff polling). If connectivity drops unexpectedly, previously synced jobs remain visible under an explicit **Stale** banner.
-
-### 4. Scoped Failure Diagnostics, Optimization Steps & Convergence Criteria
-
-- **Prominent Failure Reason**: For verified Gaussian array tasks, the top of the detail card highlights the failure category and localized reason:
-  - `optimization_steps_exceeded` → **Optimization steps exceeded**
-  - `scf_not_converged` → **SCF did not converge**
-  - `gaussian_error` → **Gaussian abnormal termination**
-- **Optimization Progress & 4-Metric Convergence Table**: Displays the candidate ID (`candidate`), optimization step progress bar (`step / max_steps`), and a tabular convergence breakdown (**Maximum Force**, **RMS Force**, **Maximum Displacement**, **RMS Displacement**) with values, thresholds, and highlighted `Pass / Fail` badges.
-- **Collapsed Restricted Diagnostic Evidence**: On the remote side, logs are read read-only only after verifying the submission manifest (`candidates.txt`) and byte-for-byte task input equality, stripping coordinates, command lines, and absolute paths. On the frontend, raw diagnostic lines stay collapsed by default inside `<details>` and are rendered strictly via `textContent`.
-- **Clear Three-Way State Distinction**: Visually separates **Calculation failed** (red), **Log unavailable** (neutral slate—covering unavailable, not found, and unverified scopes, never inferring calculation failure cause from Slurm exit codes alone), and **Connection failed** (amber—cluster or service connectivity error).
-
----
-
-## Scope Boundaries & Verification Status
-
-### Explicit Non-Claims
-
-- **Strictly Read-Only Desktop Monitor**: The desktop app contains no simulated approval, job submission (`sbatch`), remote cancellation (`scancel`), record deletion, or automated external Agent notifications. **This release does not claim verified live job submission, live cancellation, automatic approval submission, or automated Agent notifications.** (Offline approval and workflow simulations exist solely in the standalone `hpc_workbench_trial.py` demo.)
-- **Connector Prerequisite**: Live Slurm monitoring requires a locally configured Bitvise CLI (`sexec`) and profile (`.tlp`).
-- **Platform Scope**: Built and verified on Windows x64 only.
-
-### Verification Summary
+## Verification Status & Beta Boundaries
 
 | Area | Status | Details |
 | :--- | :--- | :--- |
-| 57 Automated Regression Tests | Verified | Covers loopback routing, manual disconnect epoch guards, >40-job batched `sacct` history, Gaussian manifest/input verification & evidence parsing, offline ledgers, and policy engine |
-| Packaged EXE Integrity | Verified | `dist/HPCWorkbench.exe` verified byte-for-byte against the 5 production UI assets and `HpcWorkbenchWindow.exe`, with intact PE icon and zero preview/config leakage |
-| Live Slurm Connection & Manual Disconnect | Verified | Verified in the native desktop window against live Slurm with project isolation and manual disconnect (>30s post-disconnect wait with no queue refill; offline history preserved) |
-| Live Gaussian Failure Diagnostics Integration | Verified | End-to-end verified on real failed Gaussian samples and re-packaged into the production EXE; offline browser walkthrough verified all 3 failure reasons, convergence table, collapsed raw evidence, 3-state distinction, and zh-CN/EN toggle |
-| Live Active Queue Transitions | Workload-dependent | Real-time external job appearance and `PENDING` → `RUNNING` → terminal transitions can be observed whenever routine active jobs are running |
+| Offline Automated Regression | **Passed (87 tests)** | `python -B -m unittest discover -q` covering batch grouping, diff verification, frozen tokens, interrupted receipts, return-for-revision, persistent history, policy engine, and queue parsing |
+| Native WebView2 Fault Injection & Simulated Batch Flow | **Passed** | Verified at `1180×800` and Windows `125%` DPI for zh-CN/EN layouts, truncated-response receipt lookup, delayed-review selection invalidation, submit/policy mutual exclusion, exact reconcile row updates, and simulated batch submission |
+| Live Slurm Monitoring & Historical Failure Diagnostics | **Field-tested** | Verified against live Slurm for local connection reuse, project-scoped queue isolation, manual disconnect epoch protection, and historical failed-job diagnostics |
+| Live Cluster Batch Submission (New Desktop UI) | **Pending acceptance (Beta)** | `v0.3.0-beta.1` is a public beta; live cluster acceptance of desktop batch submission, receipt reconciliation, and coordinate-only rules will be completed prior to `v0.3.0` |
+
+### Prerequisites & Explicit Non-Claims
+
+- **Platform**: Built and verified on Windows x64 only.
+- **Live Cluster Prerequisite**: Online Slurm monitoring and submission require locally configured Bitvise CLI tools (`sexec` / `sftpc`) and `.tlp` profiles.
+- **Explicit Boundaries**: The workbench does not provide external Agent delivery acknowledgements (returning a draft records local status only), nor does it support remote job cancellation (`scancel`) or permanent deletion of local ledgers from the desktop UI.
+- **Release Asset Integrity**: Refer to the published assets on [GitHub Releases (`v0.3.0-beta.1`)](https://github.com/qiransy/hpc-workbench/releases/tag/v0.3.0-beta.1) for the final packaged binary and checksums.

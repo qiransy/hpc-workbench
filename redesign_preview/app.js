@@ -234,7 +234,7 @@ async function refreshAll(preserveSelection = true) {
 
 function renderShell() {
   const pol = state.context?.auto_policy || { status: "disabled" };
-  document.getElementById("projectNameLabel").textContent = state.context?.project_name || "MOR_H2O_Demo";
+  document.getElementById("projectNameLabel").textContent = state.context?.project_name || "sample_pair_Demo";
   const topPolicyPill = document.getElementById("topPolicyPill");
   const topPolicyText = document.getElementById("topPolicyText");
   topPolicyPill.className = `policy-pill ${pol.status || "disabled"}`;
